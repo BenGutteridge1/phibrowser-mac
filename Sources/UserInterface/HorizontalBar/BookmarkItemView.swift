@@ -65,39 +65,40 @@ class BookmarkItemView: NSView {
         }
     }
 
-    /// The folder icon's host. In the top bar it sits in the window's
-    /// titlebar band, whose safe-area inset would push the icon down out of
-    /// its 16pt box, so it ignores safe areas.
-    private final class FolderIconHostingView: ThemedHostingView {
-        override var safeAreaInsets: NSEdgeInsets { NSEdgeInsets() }
-    }
-
-    private var folderIconHost: ThemedHostingView?
+    /// The sidebar's folder icon (an AppKit view since Phi 2.19), in the
+    /// Space's colours.
+    private var folderIconView: BookmarkFolderIconView?
+    private var folderIconThemeObservation: AnyObject?
+    private var folderIconTheme: (theme: Theme, appearance: Appearance)?
 
     private func mountFolderIcon() {
-        guard folderIconHost == nil else { return }
-        let host = FolderIconHostingView(rootView: folderIconContent)
-        host.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(host)
+        guard folderIconView == nil else { return }
+        let iconView = BookmarkFolderIconView()
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(iconView)
         NSLayoutConstraint.activate([
-            host.centerXAnchor.constraint(equalTo: faviconImageView.centerXAnchor),
-            host.centerYAnchor.constraint(equalTo: faviconImageView.centerYAnchor),
-            host.widthAnchor.constraint(equalToConstant: faviconSize),
-            host.heightAnchor.constraint(equalToConstant: faviconSize),
+            iconView.centerXAnchor.constraint(equalTo: faviconImageView.centerXAnchor),
+            iconView.centerYAnchor.constraint(equalTo: faviconImageView.centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: faviconSize),
+            iconView.heightAnchor.constraint(equalToConstant: faviconSize),
         ])
         faviconImageView.isHidden = true
-        folderIconHost = host
-    }
-
-    private var folderIconContent: some View {
-        BookmarkFolderIconView(icon: BookmarkFolderIcon.resolve(bookmark.folderIconName),
-                               isExpanded: isFolderOpen)
-            .frame(width: faviconSize, height: faviconSize)
-            .allowsHitTesting(false)
+        folderIconView = iconView
+        folderIconThemeObservation = subscribe { [weak self] theme, appearance in
+            self?.folderIconTheme = (theme, appearance)
+            self?.updateFolderIcon()
+        }
     }
 
     private func updateFolderIcon() {
-        folderIconHost?.setThemedContent(folderIconContent)
+        guard let folderIconView, let folderIconTheme else { return }
+        folderIconView.render(
+            icon: BookmarkFolderIcon.resolve(bookmark.folderIconName),
+            isExpanded: isFolderOpen,
+            usesStaticSnapshotIcon: false,
+            theme: folderIconTheme.theme,
+            appearance: folderIconTheme.appearance
+        )
     }
 
     /// A dot under the favicon while the bookmark has a tab open.

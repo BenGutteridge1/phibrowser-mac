@@ -698,7 +698,7 @@ class SpaceSessionController: NSWindowController {
             self.contentViewController = mainSplitViewController
         }
         
-        let sidebarExpansionFinished = mainSplitViewController.windowSplitViewController.sidebarExpansionDidFinish
+        let sidebarExpansionFinished = mainSplitViewController.sidebarExpansionDidFinish
         $browserState.compactMap { $0 }
             .flatMap { state in
                 state.sidebarCollapsedPublisher.combineLatest(
@@ -1428,7 +1428,7 @@ class SpaceSessionController: NSWindowController {
         guard let window else { return }
         let traditionalLayout = PhiPreferences.GeneralSettings.loadLayoutMode().isTraditional
         let bandVisible = mainSplitViewController.webContentContainerViewController.floatingSidebarHost.isTrafficLightBandVisible
-        let waitingForSidebar = mainSplitViewController.windowSplitViewController.isSidebarExpanding
+        let waitingForSidebar = mainSplitViewController.isSidebarExpanding
         // Comfortable's lights sit in the top bar and go with it: hidden with
         // the bar (⌘S), back while it is revealed from the top edge.
         let topBarAway = browserState.topBarHidden
@@ -1612,7 +1612,13 @@ class SpaceSessionController: NSWindowController {
         }
         
         window.level = .normal
-        window.setContentSize(Self.defaultWindowSize)
+        if let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
+            let chrome = window.frameRect(forContentRect: .zero).size
+            window.setContentSize(
+                ShellWindowController.fittedDefaultSize(in: visible, chrome: chrome))
+        } else {
+            window.setContentSize(Self.defaultWindowSize)
+        }
         window.alphaValue = 1.0
         window.setIsVisible(true)
         window.center()
