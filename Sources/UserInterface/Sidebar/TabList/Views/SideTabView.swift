@@ -4,6 +4,7 @@
 // found in the LICENSE file.
 
 import AppKit
+import CoreImage
 import Combine
 import Kingfisher
 import Lottie
@@ -588,6 +589,7 @@ final class SideTabFaviconView: SideTabPassthroughView {
         let scale: CGFloat = showsOutline ? 0.8 : 1
         renderImage(model: model)
         layoutImage(scale: scale)
+        setAsleep(showsOutline)
 
         outlineLayer.isHidden = !showsOutline
         if showsOutline {
@@ -606,9 +608,9 @@ final class SideTabFaviconView: SideTabPassthroughView {
             let stroke: NSColor
             if appearance.isLight, let theme {
                 stroke = BookmarkFolderIcon.strokeColor(theme: theme, appearance: appearance)
-                    .withAlphaComponent(0.13)
+                    .withAlphaComponent(0.45)
             } else {
-                stroke = NSColor.white.withAlphaComponent(0.06)
+                stroke = NSColor.white.withAlphaComponent(0.4)
             }
             outlineLayer.strokeColor = stroke.cgColor
         }
@@ -632,9 +634,25 @@ final class SideTabFaviconView: SideTabPassthroughView {
         }
     }
 
+    /// Fork: an unloaded tab's favicon is also faded and drained of colour
+    /// (`TabFaviconPresentation.unloadedFaviconOpacity`), as everywhere else
+    /// in Phi+. Set only on a change, so scrolling re-renders cost nothing.
+    private var isAsleep = false
+
+    private func setAsleep(_ asleep: Bool) {
+        guard asleep != isAsleep else { return }
+        isAsleep = asleep
+        imageView.alphaValue = asleep ? TabFaviconPresentation.unloadedFaviconOpacity : 1
+        imageView.layerUsesCoreImageFilters = true
+        imageView.contentFilters = asleep
+            ? [CIFilter(name: "CIColorControls", parameters: [kCIInputSaturationKey: 0]) ?? CIFilter()]
+            : []
+    }
+
     /// Shows a page's icon outside any tab: `image` when there is one,
     /// otherwise the favicon fetched for `pageURL`.
     func render(image: NSImage?, pageURL: String?, revision: Int) {
+        setAsleep(false)
         outlineLayer.isHidden = true
         recordingBadge?.removeFromSuperview()
         recordingBadge = nil
