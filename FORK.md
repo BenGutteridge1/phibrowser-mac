@@ -10,7 +10,7 @@ logo are Phinomenon's trademarks; this licence grants no trademark rights.
 
 ## What Phi+ adds
 
-All on the `phi-plus` branch, on top of Phi 2.18.0:
+All on the `phi-plus` branch, on top of Phi 2.19.0:
 
 - Space switcher: dot style and a bottom-center placement (Settings → Spaces)
 - Omnibox in the Space's color; theme editor with the classic 2.12 presets, a
@@ -27,10 +27,14 @@ All on the `phi-plus` branch, on top of Phi 2.18.0:
 - A picture-in-picture button on videos when you hover them, embedded players included (Settings → General)
 - Autoplay control: pages in tabs opened from links, unloaded tabs and background loads start paused,
   with per-site rules (Settings → General → Autoplay, the extensions menu, and the address bar button)
-- Copy Link and Autoplay address bar buttons, toggled from the sidebar's right-click menu
+- Copy Link, Autoplay and Reader View address bar buttons, toggled from the sidebar's right-click menu
 - Translate selected text: selecting text that isn't English shows an English chip that opens into a
   DeepL translation card with Copy and Replace (Settings → General → Translate, your own DeepL API key)
 - A Picture in Picture shortcut (⌃⌘P by default)
+- Picture-in-picture's back-to-tab button, pressed from another app, leaves Phi+ in the background
+- Hold ⌘ to see each tab's ⌘-number in place of its icon, open folders included; a hidden top bar
+  slides in meanwhile (Settings → Spaces)
+- The mail card goes back to the inbox a minute after it hides with a message open
 - The last session restores after a crash or a forced quit
 - The Dock icon stays the one macOS draws (Chromium's download drawing is removed)
 
@@ -39,7 +43,7 @@ All on the `phi-plus` branch, on top of Phi 2.18.0:
 Requirements: Apple silicon, Xcode 26 or later.
 
 ```sh
-./scripts/download_phi_framework.sh --version 2.18.0
+./scripts/download_phi_framework.sh --version 2.19.0
 xcodebuild build -project Phi.xcodeproj -scheme PhiBrowser-OpenSource \
   -destination 'platform=macOS' -derivedDataPath build/DerivedData-OpenSource
 ```
