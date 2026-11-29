@@ -65,7 +65,8 @@ final class TopBarWidthsTests: XCTestCase {
         XCTAssertFalse(fit.folderTitles)
         XCTAssertFalse(fit.spacePinTitles)
         XCTAssertTrue(fit.foldsTrailingButtons)
-        XCTAssertTrue(fit.compactPlayer)
+        // The mini player keeps its full width; the tabs shrink instead.
+        XCTAssertFalse(fit.compactPlayer)
     }
 
     func testEverythingFoldsWhenTabsHaveNoRoom() {
@@ -73,6 +74,6 @@ final class TopBarWidthsTests: XCTestCase {
         XCTAssertFalse(fit.folderTitles)
         XCTAssertFalse(fit.spacePinTitles)
         XCTAssertTrue(fit.foldsTrailingButtons)
-        XCTAssertTrue(fit.compactPlayer)
+        XCTAssertFalse(fit.compactPlayer)
     }
 }

@@ -223,6 +223,8 @@ final class TopBarController: NSViewController {
     private let tabsSeparator = TopBarSeparator()
     private var pinnedTilesWidth: NSLayoutConstraint?
     private var spacePinsWidth: NSLayoutConstraint?
+    /// The Space pins at their icons only, which the tabs can't take.
+    private var spacePinsFloor: NSLayoutConstraint?
     private var leadingInsetConstraint: NSLayoutConstraint?
 
     private var fit = TopBarWidths.Fit()
@@ -377,6 +379,12 @@ final class TopBarController: NSViewController {
             spacePins.heightAnchor.constraint(equalTo: stackView.heightAnchor),
         ])
         spacePins.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(650), for: .horizontal)
+        // Its pills never squeeze below their icons: past that the tabs give
+        // way (their 120pt floor is 750).
+        let pinsFloor = spacePins.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
+        pinsFloor.priority = NSLayoutConstraint.Priority(760)
+        pinsFloor.isActive = true
+        spacePinsFloor = pinsFloor
         spacePins.onPreferredWidthChange = { [weak self] width in
             guard let self else { return }
             let animates = self.spacePins.animatesWidthChange
@@ -576,6 +584,7 @@ final class TopBarController: NSViewController {
             playerCompact: isMiniPlayerShown ? Self.miniPlayerCompactWidth : 0,
             tabCount: browserState.normalTabs.count
         )
+        spacePinsFloor?.constant = min(parts.spacePinsIconOnly, spacePinsWidth?.constant ?? 0)
         let newFit = TopBarWidths.solve(room: view.bounds.width, parts: parts)
         guard newFit != fit else { return }
         let playerChanged = newFit.compactPlayer != fit.compactPlayer

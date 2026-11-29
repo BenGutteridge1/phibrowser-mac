@@ -18,7 +18,9 @@ import CoreGraphics
 ///    pointer grows back to its titled width.
 /// 2. The Space's bookmarks drop their titles and keep their favicons.
 /// 3. Memory, Feedback, Chat and the cards bulb fold into one menu.
-/// 4. The mini player keeps its site icon and play/pause.
+///
+/// The mini player keeps its full width throughout: past step 3 the tabs
+/// shrink instead.
 ///
 /// The address field keeps one width, the sidebar's address bar's
 /// (`TopBarController.addressFieldWidth`).
@@ -80,7 +82,6 @@ enum TopBarWidths {
             { $0.folderTitles = false },
             { $0.spacePinTitles = false },
             { $0.foldsTrailingButtons = true },
-            { $0.compactPlayer = true },
         ]
         for step in steps where !fits(fit, perTab: tabsTitledWidth) {
             step(&fit)
