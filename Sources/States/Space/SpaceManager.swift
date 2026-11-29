@@ -5775,6 +5775,13 @@ final class SpaceManager: ObservableObject {
             AppLogInfo("[SpaceManager] presentHostedWindow(\(windowId)) dropped: session restore in flight")
             return
         }
+        // Fork: picture-in-picture's back-to-tab pressed from another app
+        // switches the window to its tab without bringing Phi+ forward.
+        if activate, MainActor.assumeIsolated({ ForkPictureInPictureReturn.isQuietReturn }) {
+            slot.presentRequestedSession(controller, activate: true, frontsWindow: false)
+            MainActor.assumeIsolated { ForkPictureInPictureReturn.returnToPreviousApp() }
+            return
+        }
         slot.presentRequestedSession(controller, activate: activate)
     }
 
@@ -11217,7 +11224,10 @@ final class SpaceWindowSlot: ObservableObject {
     /// Chromium asked for `controller`'s window on screen. Switches to its
     /// Space when it is a background session, then fronts the shell and the
     /// app — what an activating Show() of a real window did.
-    func presentRequestedSession(_ controller: SpaceSessionController, activate shouldActivate: Bool = true) {
+    /// `frontsWindow` false (fork): follows the request (Space switch) but
+    /// leaves the shell where it is and the app in the background.
+    func presentRequestedSession(_ controller: SpaceSessionController, activate shouldActivate: Bool = true,
+                                 frontsWindow: Bool = true) {
         guard windowsBySpaceId[controller.spaceId] === controller else { return }
         if restoredSiblingsAwaitingPresent.contains(controller.spaceId) {
             AppLogInfo("[SpaceWindowSlot] presentRequestedSession(\(controller.spaceId)) dropped: restored sibling not yet surfaced")
@@ -11264,6 +11274,10 @@ final class SpaceWindowSlot: ObservableObject {
         if visibleController !== controller {
             AppLogInfo("[SpaceWindowSlot] presentRequestedSession(\(controller.spaceId)): switching Space on Chromium's request")
             activate(spaceId: controller.spaceId, animated: true)
+        }
+        if !frontsWindow {
+            controller.reassertPresentedToChromium()
+            return
         }
         if let shell {
             if shouldActivate, shell.window.isMiniaturized {
