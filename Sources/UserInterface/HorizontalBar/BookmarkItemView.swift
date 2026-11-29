@@ -120,6 +120,16 @@ class BookmarkItemView: NSView {
         secondaryFaviconImageView.alphaValue = shows ? 0 : 1
     }
 
+    /// Fork: lit while a tab dragged from the top bar's strip would drop
+    /// into this folder.
+    func forkSetDropHighlighted(_ highlighted: Bool) {
+        wantsLayer = true
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.borderColor = NSColor.controlAccentColor.cgColor
+        }
+        layer?.borderWidth = highlighted ? 2 : 0
+    }
+
     /// A dot under the favicon while the bookmark has a tab open.
     private lazy var openIndicator: NSView = {
         let view = NSView()

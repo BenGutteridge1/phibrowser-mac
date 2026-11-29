@@ -197,6 +197,17 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
         /// whether it creates a new split with the focused tab or adds /
         /// replaces a pane of the focused tab's split.
         case splitWithFocused(SplitTabDropContainer.DropZone)
+        /// Fork: onto the top bar's bookmarks or into one of its folders.
+        case bookmarks(BookmarkBar.ForkTabDropTarget)
+    }
+
+    /// Fork: the top bar's bookmarks and folders, which take tabs dragged
+    /// from this strip (`TopBarController` sets it).
+    weak var forkBookmarkBar: BookmarkBar?
+
+    private func forkBookmarkDropTarget(for screenPoint: CGPoint) -> BookmarkBar.ForkTabDropTarget? {
+        guard dragController.context != nil else { return nil }
+        return forkBookmarkBar?.forkTabDropTarget(atScreenPoint: screenPoint)
     }
 
     // MARK: - Dependencies
@@ -3092,6 +3103,18 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
         normalContainer.layer?.mask = containerMaskLayer
     }
 
+    /// Fork: a tab dropped on the top bar's bookmarks becomes a bookmark
+    /// there; a pinned tab leaves the pinned tabs for it.
+    private func forkDropOnBookmarks(tab: Tab, context: TabDragContext, target: BookmarkBar.ForkTabDropTarget) {
+        forkBookmarkBar?.forkShowTabDropTarget(nil)
+        if context.sourceContainerType == .pinned {
+            guard let guid = tab.guidInLocalDB else { return }
+            browserState.movePinnedTabOut(pinnedGuid: guid, toBookmark: target.folder?.guid, index: target.index)
+            return
+        }
+        forkBookmarkBar?.forkPerformTabDrop(tabIds: [tab.guid], sourceState: browserState, at: target)
+    }
+
     // MARK: - Fork: scrolling tabs
 
     /// A scrolling tab's width at its narrowest: room for its title.
@@ -4188,6 +4211,9 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
         if isInsideDragBoundary(screenPoint) {
             return .local
         }
+        if let target = forkBookmarkDropTarget(for: screenPoint) {
+            return .bookmarks(target)
+        }
         if let context = dragController.context,
            let splitTarget = resolveSplitDropTarget(for: screenPoint, context: context) {
             return .splitWithFocused(splitTarget.zone)
@@ -4652,7 +4678,9 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
             // over the split hint, so suppress it in those cases.
             let isOverOwnStrip = isInsideDragBoundary(screenPoint)
             let hasExternalTarget = externalPreviewTargetStrip != nil
-            if isOverOwnStrip || hasExternalTarget {
+            let bookmarkTarget = isOverOwnStrip || hasExternalTarget ? nil : forkBookmarkDropTarget(for: screenPoint)
+            forkBookmarkBar?.forkShowTabDropTarget(bookmarkTarget)
+            if isOverOwnStrip || hasExternalTarget || bookmarkTarget != nil {
                 clearSplitHint()
             } else {
                 updateSplitHint(for: screenPoint, context: dragController.context)
@@ -4671,9 +4699,10 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
         }
         clearExternalPreviewTarget()
         clearSplitHint()
+        forkBookmarkBar?.forkShowTabDropTarget(nil)
         let shouldForceEnd: Bool
         switch pendingDropAction {
-        case .external, .tearOff, .splitWithFocused:
+        case .external, .tearOff, .splitWithFocused, .bookmarks:
             shouldForceEnd = true
         case .local, .none:
             shouldForceEnd = false
@@ -4825,6 +4854,14 @@ extension TabStrip: TabStripDragDelegate {
         if case .tearOff = dropAction {
             clearDraggingPresentation(using: context)
             browserState.tabDraggingSession.end(screenLocation: screenPoint)
+            performLayout(context: .dataChanged)
+            return
+        }
+
+        if case let .bookmarks(target) = dropAction {
+            clearDraggingPresentation(using: context)
+            forkDropOnBookmarks(tab: tab, context: context, target: target)
+            browserState.tabDraggingSession.end(screenLocation: screenPoint, dragOperation: .move)
             performLayout(context: .dataChanged)
             return
         }
@@ -5150,6 +5187,13 @@ extension TabStrip: TabStripDragDelegate {
                                        toIndex: Int,
                                        dropAction: PendingDropAction,
                                        screenPoint: CGPoint?) {
+        if case let .bookmarks(target) = dropAction {
+            clearDraggingPresentation(using: context)
+            forkBookmarkBar?.forkPerformTabDrop(tabIds: context.draggingTabIds, sourceState: browserState, at: target)
+            browserState.tabDraggingSession.end(screenLocation: screenPoint, dragOperation: .move)
+            performLayout(context: .dataChanged)
+            return
+        }
         if case .tearOff = dropAction {
             clearDraggingPresentation(using: context)
             let didMove = browserState.moveNormalTabsToNewWindow(

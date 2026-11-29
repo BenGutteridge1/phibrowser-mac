@@ -426,7 +426,9 @@ final class TopBarController: NSViewController {
         ])
         addressField.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(999), for: .horizontal)
 
-        // Tabs.
+        // Tabs. Dragged onto the Space's bookmarks, a tab becomes one, in a
+        // folder too (fork).
+        tabStrip.forkBookmarkBar = spacePins
         stackView.addArrangedSubview(tabStrip)
         tabStrip.translatesAutoresizingMaskIntoConstraints = false
         tabStrip.heightAnchor.constraint(equalTo: stackView.heightAnchor).isActive = true

@@ -738,6 +738,157 @@ class BookmarkBar: NSView {
         return SpaceSessionControllersManager.shared.getBrowserState(for: sourceId)
     }
 
+    // MARK: - Fork: tabs dragged from the top bar's own strip
+
+    /// Where a tab dragged from the top bar's strip would land in the bar:
+    /// into a folder (dropped on its pill), or at a place among the top
+    /// level's bookmarks or an open folder's, at any depth. The strip drags
+    /// in-process, so it asks here instead of sending a system drag.
+    struct ForkTabDropTarget: Equatable {
+        /// nil for the top level.
+        let folder: Bookmark?
+        let index: Int
+        /// Dropped on the folder's pill, not between bookmarks.
+        let ontoFolder: Bool
+        /// Where the insertion line goes (in the bar), when not onto a folder.
+        let indicatorX: CGFloat
+    }
+
+    /// How long a tab rests on a closed folder before it opens, so a folder
+    /// inside it can be reached.
+    private static let springOpenDelay: TimeInterval = 0.6
+    private weak var forkHighlightedFolder: BookmarkItemView?
+    private var springOpenWork: DispatchWorkItem?
+    private weak var springOpenTarget: BookmarkItemView?
+
+    func forkTabDropTarget(atScreenPoint screenPoint: CGPoint) -> ForkTabDropTarget? {
+        guard let window, !isHiddenOrHasHiddenAncestor else { return nil }
+        let point = convert(window.convertPoint(fromScreen: screenPoint), from: nil)
+        guard bounds.insetBy(dx: 0, dy: -6).contains(point) else { return nil }
+
+        // Onto a folder's pill, the innermost shown under the pointer.
+        for item in items.reversed() where item.bookmark.isFolder && isShown(item) {
+            if convert(item.bounds, from: item).contains(point) {
+                return ForkTabDropTarget(folder: item.bookmark, index: item.bookmark.children.count,
+                                         ontoFolder: true, indicatorX: 0)
+            }
+        }
+        // Among an open folder's bookmarks, innermost first.
+        for group in openGroups().reversed() {
+            let frame = convert(group.bounds, from: group)
+            let pill = convert(group.folderItem.bounds, from: group.folderItem)
+            guard frame.contains(NSPoint(x: point.x, y: frame.midY)), point.x > pill.maxX else { continue }
+            let shown = group.units.filter { isShown($0) }
+            let children = group.folderItem.bookmark.children
+            for unit in shown {
+                let unitFrame = convert(unit.bounds, from: unit)
+                if point.x < unitFrame.midX, let anchor = Self.bookmark(of: unit) {
+                    return ForkTabDropTarget(folder: group.folderItem.bookmark,
+                                             index: children.firstIndex(of: anchor) ?? children.count,
+                                             ontoFolder: false, indicatorX: unitFrame.minX - itemSpacing / 2)
+                }
+            }
+            let endX = shown.last.map { convert($0.bounds, from: $0).maxX + itemSpacing / 2 } ?? pill.maxX + itemSpacing / 2
+            return ForkTabDropTarget(folder: group.folderItem.bookmark, index: children.count,
+                                     ontoFolder: false, indicatorX: endX)
+        }
+        // Among the top level's.
+        let visible = stackView.arrangedSubviews.filter { !$0.isHidden }
+        for unit in visible {
+            let unitFrame = convert(unit.bounds, from: unit)
+            if point.x < unitFrame.midX, let anchor = Self.bookmark(of: unit) {
+                return ForkTabDropTarget(folder: nil, index: bookmarks.firstIndex(of: anchor) ?? bookmarks.count,
+                                         ontoFolder: false, indicatorX: unitFrame.minX - itemSpacing / 2)
+            }
+        }
+        let firstHidden = stackView.arrangedSubviews.first { $0.isHidden }.flatMap(Self.bookmark(of:))
+        let index = firstHidden.flatMap { bookmarks.firstIndex(of: $0) } ?? bookmarks.count
+        let endX = visible.last.map { convert($0.bounds, from: $0).maxX + itemSpacing / 2 } ?? horizontalPadding
+        return ForkTabDropTarget(folder: nil, index: index, ontoFolder: false, indicatorX: endX)
+    }
+
+    /// Shows where a dragged tab would land: the folder's pill lit, or the
+    /// insertion line. A closed folder held under the tab opens.
+    func forkShowTabDropTarget(_ target: ForkTabDropTarget?) {
+        let folderItem = target.flatMap { target -> BookmarkItemView? in
+            guard target.ontoFolder, let folder = target.folder else { return nil }
+            return items.first { $0.bookmark === folder && isShown($0) }
+        }
+        if forkHighlightedFolder !== folderItem {
+            forkHighlightedFolder?.forkSetDropHighlighted(false)
+            folderItem?.forkSetDropHighlighted(true)
+            forkHighlightedFolder = folderItem
+        }
+        if let target, !target.ontoFolder {
+            dropIndicator.frame = CGRect(x: target.indicatorX - 1, y: verticalPadding, width: 2,
+                                         height: bounds.height - verticalPadding * 2)
+            dropIndicator.isHidden = false
+        } else {
+            dropIndicator.isHidden = true
+        }
+        scheduleSpringOpen(folderItem)
+    }
+
+    private func scheduleSpringOpen(_ item: BookmarkItemView?) {
+        guard item !== springOpenTarget else { return }
+        springOpenWork?.cancel()
+        springOpenWork = nil
+        springOpenTarget = item
+        guard let item, !item.isFolderOpen else { return }
+        let work = DispatchWorkItem { [weak self, weak item] in
+            guard let self, let item, self.springOpenTarget === item, !item.isFolderOpen,
+                  let group = self.group(for: item) else { return }
+            self.springOpenWork = nil
+            self.toggleFolder(group)
+        }
+        springOpenWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.springOpenDelay, execute: work)
+    }
+
+    /// Drops `tabs` (from `sourceState`) at `target`. Split tabs become one
+    /// split bookmark, as on the bar's own drops.
+    @discardableResult
+    func forkPerformTabDrop(tabIds: [Int], sourceState: BrowserState, at target: ForkTabDropTarget) -> Bool {
+        forkShowTabDropTarget(nil)
+        let parentGuid = target.folder?.guid
+        if tabIds.count > 1 {
+            return sourceState.moveNormalTabs(tabIds: tabIds, toBookmark: parentGuid, index: target.index)
+        }
+        guard let tabId = tabIds.first,
+              let tab = sourceState.tabs.first(where: { $0.guid == tabId }) else { return false }
+        if sourceState.addSplitBookmarkFromTab(tab, toFolder: target.folder, targetIndex: target.index) {
+            return true
+        }
+        return sourceState.moveNormalTab(tabId: tab.guid, toBookmark: parentGuid, index: target.index)
+    }
+
+    /// Shown on screen now: not overflowed into the More menu, and not
+    /// behind a shut folder's clip.
+    private func isShown(_ view: NSView) -> Bool {
+        !view.isHiddenOrHasHiddenAncestor && view.alphaValue > 0.01 && !view.visibleRect.isEmpty
+    }
+
+    /// Open folder groups shown in the bar, outermost first.
+    private func openGroups() -> [BookmarkFolderGroupView] {
+        func collect(_ views: [NSView]) -> [BookmarkFolderGroupView] {
+            views.compactMap { $0 as? BookmarkFolderGroupView }
+                .filter { $0.isOpen && isShown($0) }
+                .flatMap { [$0] + collect($0.units) }
+        }
+        return collect(stackView.arrangedSubviews)
+    }
+
+    private func group(for folderItem: BookmarkItemView) -> BookmarkFolderGroupView? {
+        func find(_ views: [NSView]) -> BookmarkFolderGroupView? {
+            for case let group as BookmarkFolderGroupView in views {
+                if group.folderItem === folderItem { return group }
+                if let inner = find(group.units) { return inner }
+            }
+            return nil
+        }
+        return find(stackView.arrangedSubviews)
+    }
+
     // MARK: - Actions
     @objc private func showMoreMenu() {
         let menu = NSMenu(title: "More")
