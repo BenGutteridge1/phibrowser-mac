@@ -131,6 +131,21 @@ struct ForkTopBarVideoRow: View {
     }
 }
 
+/// Settings → General → Browsing: the Comfortable top bar's tabs keep their
+/// titles and scroll sideways instead of shrinking.
+struct ForkTopBarScrollingTabsRow: View {
+    @AppStorage(ForkSettings.Key.topBarTabsScroll) private var isEnabled = false
+
+    var body: some View {
+        ForkToggleRow(
+            title: NSLocalizedString("settings.general.fork.topBarTabsScroll.title", value: "Scroll top bar tabs instead of shrinking them",
+                comment: "General settings - toggle that makes the Comfortable top bar's tabs keep their titles and scroll sideways when they don't fit"),
+            description: NSLocalizedString("settings.general.fork.topBarTabsScroll.description", value: "In the Comfortable layout, tabs keep their titles, and you swipe sideways on the top bar to see the rest. A fade at an edge shows there are tabs past it, and a thin track under the tabs shows where you are.",
+                comment: "General settings - description under the toggle that makes top bar tabs scroll instead of shrinking"),
+            isOn: $isEnabled)
+    }
+}
+
 /// One labelled switch, in the style of the settings panes' toggle rows.
 struct ForkToggleRow: View {
     let title: String

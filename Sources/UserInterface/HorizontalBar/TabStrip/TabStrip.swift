@@ -551,7 +551,19 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
         addSubview(pinnedContainer)
         addSubview(normalContainer)
         addSubview(newTabButton)
+        addSubview(forkScrollTrack)
         addSubview(dragOverlay)
+        // Fork: the scrolling-tabs setting relays the strip at once.
+        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .map { _ in ForkSettings.topBarTabsScroll }
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.currentScrollOffset = 0
+                self?.needsLayout = true
+            }
+            .store(in: &cancellables)
 
         newTabButton.snp.makeConstraints { make in
             make.size.equalTo(TabStripMetrics.NewTabButton.size)
@@ -1390,7 +1402,12 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
         }
 
         let maxScroll = max(0, lastContentWidth - visibleWidth)
-        let delta = event.scrollingDeltaX
+        var delta = event.scrollingDeltaX
+        // Fork: a mouse wheel (line steps, no sideways axis) scrolls the
+        // tabs too: down or away moves along the run.
+        if !event.hasPreciseScrollingDeltas, abs(event.scrollingDeltaY) > abs(delta) {
+            delta = event.scrollingDeltaY * 12
+        }
         var newOffset = currentScrollOffset - delta
         newOffset = max(0, min(newOffset, maxScroll))
         if newOffset != currentScrollOffset {
@@ -2077,7 +2094,8 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
             activeTabIndex: activeIndex,
             spacing: TabStripMetrics.Tab.spacing,
             idealTabWidth: TabStripMetrics.Tab.idealWidth,
-            minTabWidth: TabStripMetrics.Tab.minWidth,
+            // Fork: scrolling tabs keep their titles.
+            minTabWidth: ForkSettings.topBarTabsScroll ? Self.forkScrollingTabWidth : TabStripMetrics.Tab.minWidth,
             activeTabWidth: activeTabWidth,
             tabHeight: TabStripMetrics.Strip.tabHeight,
             excludedTabIndex: excludedIndex,
@@ -3040,6 +3058,11 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
 
     private func updateNormalContainerMask() {
         let visibleWidth = normalContainer.bounds.width
+        if ForkSettings.topBarTabsScroll {
+            updateForkScrollIndicators()
+            return
+        }
+        forkScrollTrack.isHidden = true
         if lastContentWidth <= visibleWidth {
             normalContainer.layer?.mask = nil
             return
@@ -3067,6 +3090,71 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
         ), transform: nil)
 
         normalContainer.layer?.mask = containerMaskLayer
+    }
+
+    // MARK: - Fork: scrolling tabs
+
+    /// A scrolling tab's width at its narrowest: room for its title.
+    static let forkScrollingTabWidth: CGFloat = 140
+    /// How far an edge with tabs past it fades out.
+    private static let forkScrollFadeWidth: CGFloat = 36
+
+    private let forkFadeMask = CAGradientLayer()
+    /// The thin track under the tabs: its thumb is the part of the run in
+    /// view, at its place in the run.
+    private let forkScrollTrack = ForkTabScrollTrackView()
+
+    /// Scrolling tabs: each edge with tabs past it fades out, and the track
+    /// under the strip shows where the view sits in the run. With every tab
+    /// in view, neither shows.
+    private func updateForkScrollIndicators() {
+        let visibleWidth = normalContainer.bounds.width
+        guard lastContentWidth > visibleWidth + 0.5, visibleWidth > 0 else {
+            normalContainer.layer?.mask = nil
+            forkScrollTrack.isHidden = true
+            return
+        }
+        let maxScroll = max(0, lastContentWidth - visibleWidth)
+        let hiddenStart = currentScrollOffset > 1
+        let hiddenEnd = currentScrollOffset < maxScroll - 1
+        let leftClip: CGFloat = normalTabContainerOffset + TabStripMetrics.Tab.spacing
+        let rightClip: CGFloat = TabStripMetrics.NewTabButton.size.width + TabStripMetrics.Tab.spacing * 2
+        let fade = Self.forkScrollFadeWidth
+        let startX = hiddenStart ? leftClip : 0
+        let endX = visibleWidth - rightClip
+        func at(_ x: CGFloat) -> NSNumber { NSNumber(value: Double(max(0, min(1, x / visibleWidth)))) }
+
+        var stops: [(NSNumber, CGColor)] = []
+        let clear = NSColor.clear.cgColor, solid = NSColor.black.cgColor
+        if hiddenStart {
+            stops += [(at(0), clear), (at(startX), clear), (at(startX + fade), solid)]
+        } else {
+            stops += [(at(0), solid)]
+        }
+        if hiddenEnd {
+            stops += [(at(endX - fade), solid), (at(endX), clear), (at(visibleWidth), clear)]
+        } else {
+            stops += [(at(visibleWidth), solid)]
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        forkFadeMask.startPoint = CGPoint(x: 0, y: 0.5)
+        forkFadeMask.endPoint = CGPoint(x: 1, y: 0.5)
+        forkFadeMask.frame = normalContainer.bounds.insetBy(dx: 0, dy: -TabCornerBadgeMetrics.overhang)
+        forkFadeMask.locations = stops.map(\.0)
+        forkFadeMask.colors = stops.map(\.1)
+        CATransaction.commit()
+        normalContainer.layer?.mask = forkFadeMask
+
+        // The track runs under the tabs, from the run's start to the new
+        // tab button.
+        let container = normalContainer.frame
+        let trackWidth = max(0, endX - leftClip)
+        forkScrollTrack.isHidden = false
+        forkScrollTrack.frame = NSRect(x: container.minX + leftClip, y: container.minY + 1,
+                                       width: trackWidth, height: 2)
+        forkScrollTrack.setThumb(start: currentScrollOffset / lastContentWidth,
+                                 length: visibleWidth / lastContentWidth)
     }
 
     private func isTabActive(_ tab: Tab, activeTab: Tab?) -> Bool {
@@ -6295,5 +6383,48 @@ extension TabStrip: TabGroupDragDelegate {
             NSEvent.removeMonitor(monitor)
             groupDragEscMonitor = nil
         }
+    }
+}
+
+/// Fork: the scrolling top bar's position track (`TabStrip`).
+final class ForkTabScrollTrackView: NSView {
+    private let thumb = CALayer()
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.cornerRadius = 1
+        thumb.cornerRadius = 1
+        layer?.addSublayer(thumb)
+        isHidden = true
+        updateColors()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateColors()
+    }
+
+    private func updateColors() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.07).cgColor
+            thumb.backgroundColor = NSColor.labelColor.withAlphaComponent(0.4).cgColor
+        }
+    }
+
+    /// `start` and `length` as fractions of the run.
+    func setThumb(start: CGFloat, length: CGFloat) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let width = bounds.width
+        thumb.frame = CGRect(x: max(0, min(start, 1)) * width, y: 0,
+                             width: max(8, min(length, 1) * width), height: bounds.height)
+        CATransaction.commit()
     }
 }

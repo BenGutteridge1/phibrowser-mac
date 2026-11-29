@@ -28,6 +28,18 @@
         }
       }
     },
+    "common.tabAreaContextMenu.topButtons.scrollTabs" : {
+      "comment" : "Tab area context menu - Top Buttons submenu item, in the Comfortable layout, that makes tabs keep their titles and scroll sideways when they don't fit",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Scroll Tabs Instead of Shrinking"
+          }
+        }
+      }
+    },
     "settings.general.fork.hideTopBarDuringVideo.description" : {
       "comment" : "General settings - description under the toggle that hides the top bar while a video plays",
       "extractionState" : "manual",
@@ -76309,6 +76321,30 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Keep the window empty after closing the last tab"
+          }
+        }
+      }
+    },
+    "settings.general.fork.topBarTabsScroll.description" : {
+      "comment" : "General settings - description under the toggle that makes top bar tabs scroll instead of shrinking",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "In the Comfortable layout, tabs keep their titles, and you swipe sideways on the top bar to see the rest. A fade at an edge shows there are tabs past it, and a thin track under the tabs shows where you are."
+          }
+        }
+      }
+    },
+    "settings.general.fork.topBarTabsScroll.title" : {
+      "comment" : "General settings - toggle that makes the Comfortable top bar's tabs keep their titles and scroll sideways when they don't fit",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Scroll top bar tabs instead of shrinking them"
           }
         }
       }

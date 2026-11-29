@@ -240,8 +240,21 @@ final class TabAreaContextMenuHelper: NSObject {
             item.target = self
             item.state = ForkSettings.hidesTopBarDuringVideo ? .on : .off
             submenu.addItem(item)
+            // Fork: tabs keep their titles and the strip scrolls (off by default).
+            let scrollItem = NSMenuItem(
+                title: NSLocalizedString("common.tabAreaContextMenu.topButtons.scrollTabs", value: "Scroll Tabs Instead of Shrinking", comment: "Tab area context menu - Top Buttons submenu item, in the Comfortable layout, that makes tabs keep their titles and scroll sideways when they don't fit"),
+                action: #selector(toggleTopBarTabsScroll),
+                keyEquivalent: ""
+            )
+            scrollItem.target = self
+            scrollItem.state = ForkSettings.topBarTabsScroll ? .on : .off
+            submenu.addItem(scrollItem)
         }
         return submenu
+    }
+
+    @objc private func toggleTopBarTabsScroll() {
+        UserDefaults.standard.set(!ForkSettings.topBarTabsScroll, forKey: ForkSettings.Key.topBarTabsScroll)
     }
 
     @objc private func toggleTopBarHidingDuringVideo() {

@@ -476,6 +476,8 @@ private struct BrowsingSectionView: View {
                     ForkVideoPiPButtonRow()
                     Divider()
                     ForkTopBarVideoRow()
+                    Divider()
+                    ForkTopBarScrollingTabsRow()
                 }
             }
         }
