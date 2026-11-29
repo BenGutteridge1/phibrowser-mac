@@ -449,6 +449,28 @@ extension BrowserState {
         }
     }
 
+    /// Fork: the labels ⌘1–⌘8 select, in `selectTabWithIndex`'s order, and
+    /// 9 on the last unit when there are more (⌘9 selects the last tab).
+    /// Tabs by guid (a split by its first pane), bookmarks by guid.
+    func forkTabNumberLabels() -> ForkTabNumbers.Labels {
+        var labels = ForkTabNumbers.Labels()
+        var units: [(tab: Int?, bookmark: String?)] = []
+        if !ForkSettings.numberShortcutsExcludePinnedTabs {
+            units += pinnedTabUnits().map { ($0.guid, nil) }
+        }
+        units += visibleBookmarkTabs.map { (nil, $0.guid) }
+        let normalUnits = ForkSettings.tabSelectionExcludesClosedFolders
+            ? normalTabUnits().filter { !forkIsInClosedFolder($0) } : normalTabUnits()
+        units += normalUnits.map { ($0.guid, nil) }
+        func label(_ unit: (tab: Int?, bookmark: String?), _ number: Int) {
+            if let tab = unit.tab { labels.tabs[tab] = number }
+            if let bookmark = unit.bookmark { labels.bookmarks[bookmark] = number }
+        }
+        for (index, unit) in units.prefix(8).enumerated() { label(unit, index + 1) }
+        if units.count > 8, let last = units.last { label(last, 9) }
+        return labels
+    }
+
     private func pinnedTabUnits() -> [Tab] {
         var units: [Tab] = []
         var consumedDBGuids = Set<String>()

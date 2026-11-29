@@ -219,6 +219,7 @@ final class SideTabView: NSView {
         )
         faviconView.render(model: model, dimmingEnabled: dimmingEnabled,
                            theme: theme, appearance: phiAppearance)
+        faviconView.setForkNumber(ForkTabNumbers.shared.number(forTab: model.forkTabGuid))
         x += Self.faviconSlotSize + Self.itemSpacing
 
         let hasAudio = model.isCurrentlyAudible || model.isMuted
@@ -543,6 +544,8 @@ final class SideTabFaviconView: SideTabPassthroughView {
     private let imageView = NSImageView()
     private let outlineLayer = CAShapeLayer()
     private var recordingBadge: SideTabRecordingBadgeView?
+    /// Fork: the tab's ⌘-number while ⌘ is held (`ForkTabNumbers`).
+    private var numberLabel: ForkTabNumberLabel?
     /// What `imageView` was last asked to show, so a render that changes
     /// nothing neither reloads nor restarts a fade.
     private var displayedSource: ImageSource?
@@ -632,6 +635,22 @@ final class SideTabFaviconView: SideTabPassthroughView {
             recordingBadge.removeFromSuperview()
             self.recordingBadge = nil
         }
+    }
+
+    /// Fork: shows `number` in place of the icon, dashed ring and badge,
+    /// or gives them back. Call after `render`.
+    func setForkNumber(_ number: Int?) {
+        if number == nil, numberLabel == nil { return }
+        let label = numberLabel ?? {
+            let label = ForkTabNumberLabel()
+            addSubview(label)
+            numberLabel = label
+            return label
+        }()
+        let shows = label.show(number, centeredOn: bounds)
+        imageView.isHidden = shows
+        recordingBadge?.isHidden = shows
+        outlineLayer.opacity = shows ? 0 : 1
     }
 
     /// Fork: an unloaded tab's favicon is also faded and drained of colour

@@ -56,6 +56,31 @@ final class TopBarRevealController: NSObject {
 
     private(set) var isRevealed = false
     private(set) var isEnabled = false
+    /// Fork: ⌘ held for tab numbers (`ForkTabNumbers`) keeps the panel up.
+    private var isCommandHeld = false
+
+    /// Fork: slides the panel in while ⌘ is held for the tab numbers, and
+    /// puts it away when ⌘ is let go, unless the pointer is on it. Returns
+    /// whether it slid in.
+    @discardableResult
+    func setCommandReveal(_ held: Bool) -> Bool {
+        guard isEnabled else { return false }
+        isCommandHeld = held
+        if held {
+            guard !isRevealed else { return false }
+            cancelTimers()
+            setRevealed(true, animated: true)
+            return true
+        }
+        guard isRevealed else { return false }
+        if isPointerOnBar || isHeldOpen?() == true || hasOpenSurface {
+            scheduleHideCheck()
+        } else {
+            cancelTimers()
+            setRevealed(false, animated: true)
+        }
+        return false
+    }
 
     private let triggerView = TopBarRevealTriggerView()
     /// The panel's surface, laid behind the bar: the floating sidebar's glass
@@ -231,7 +256,7 @@ final class TopBarRevealController: NSObject {
             guard let self else { return }
             self.hideWork = nil
             guard self.isEnabled, self.isRevealed else { return }
-            if self.isPointerOnBar || self.isHeldOpen?() == true || self.hasOpenSurface {
+            if self.isCommandHeld || self.isPointerOnBar || self.isHeldOpen?() == true || self.hasOpenSurface {
                 // Something from the bar is still up; look again shortly.
                 self.scheduleHideCheck()
                 return

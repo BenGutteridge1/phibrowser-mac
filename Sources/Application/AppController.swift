@@ -237,6 +237,8 @@ import PostHog
                                                name: NSApplication.didBecomeActiveNotification,
                                                object: nil)
         PictureInPictureActivationHandOff.shared.install()
+        ForkPictureInPictureReturn.install()
+        ForkTabNumbers.shared.install()
         NotificationCenter.default.addObserver(self,
                                                selector: #selector(refreshSpacesMenuVisibility),
                                                name: .activeBrowserWindowDidChange,

@@ -337,6 +337,14 @@ class WebContentContainerViewController: NSViewController {
     /// Whether a hidden top bar is showing as its floating panel.
     var isTopBarRevealed: Bool { topBarReveal.isRevealed }
 
+    /// Fork: a hidden top bar slides in while ⌘ is held for the tab numbers
+    /// (`ForkTabNumbers`). Returns whether it slid in.
+    @discardableResult
+    func forkSetCommandReveal(_ held: Bool) -> Bool {
+        guard topBarFloats else { return false }
+        return topBarReveal.setCommandReveal(held)
+    }
+
     /// The top bar is hidden (⌘S) and floats over the page when revealed.
     private var topBarFloats: Bool {
         PhiPreferences.GeneralSettings.loadLayoutMode().isTraditional && browserState?.topBarHidden == true

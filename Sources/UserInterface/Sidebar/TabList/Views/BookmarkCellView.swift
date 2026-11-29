@@ -28,6 +28,8 @@ private struct BookmarkExtraPaneFavicon: Identifiable {
 
 @Observable
 private final class BookmarkCellViewState {
+    /// Fork: the bookmark's guid, for its ⌘-number (`ForkTabNumbers`).
+    var forkBookmarkGuid: String?
     var title = ""
     var editText = ""
     var primaryPageURL: String?
@@ -422,6 +424,7 @@ class BookmarkCellView: SidebarCellView, TabPreviewInteractionCancelling {
         secondaryFaviconLoadHandle = nil
         viewState.isDropTargetHighlighted = false
 
+        viewState.forkBookmarkGuid = bookmark.guid
         viewState.isFolder = bookmark.isFolder
         viewState.isActive = bookmark.isActive
         viewState.isEditing = bookmark.isEditing
@@ -1274,6 +1277,7 @@ final class SidebarBookmarkRowContentView: NSView {
                           liveModel: state.primaryTabIsLive ? primaryTabViewModel : nil,
                           showsSharedDot: isSplit,
                           hoverFill: hoverFill)
+            primaryFaviconButton.setForkNumber(ForkTabNumbers.shared.number(forBookmark: state.forkBookmarkGuid))
         }
         renderOpenIndicator(besides: slotRect)
         var x = slotRect.maxX + spacing
@@ -1645,6 +1649,11 @@ private final class BookmarkFaviconButton: SideTabIconButton {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         canNavigate ? super.hitTest(point) : nil
+    }
+
+    /// Fork: the bookmark's ⌘-number in place of its icon (`ForkTabNumbers`).
+    func setForkNumber(_ number: Int?) {
+        faviconView.setForkNumber(number)
     }
 
     /// - Parameter liveModel: The pane's live tab, or nil to show the saved

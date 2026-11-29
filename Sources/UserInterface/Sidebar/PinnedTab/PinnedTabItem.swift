@@ -389,6 +389,25 @@ class PinnedTabItem: NSCollectionViewItem, NSMenuDelegate {
         view.menu = contextMenu
     }
 
+    /// Fork: the tile's ⌘-number in place of its icon while ⌘ is held
+    /// (`ForkTabNumbers`; only when ⌘1–⌘8 count pinned tabs).
+    private var forkNumberLabel: ForkTabNumberLabel?
+
+    private func updateForkNumber() {
+        guard let iconImageView, let host = iconImageView.superview else { return }
+        let number = MainActor.assumeIsolated { ForkTabNumbers.shared.number(forTab: tab?.guid) }
+        if number == nil, forkNumberLabel == nil { return }
+        let label = forkNumberLabel ?? {
+            let label = ForkTabNumberLabel()
+            host.addSubview(label)
+            forkNumberLabel = label
+            return label
+        }()
+        host.layoutSubtreeIfNeeded()
+        let shows = label.show(number, centeredOn: iconImageView.frame)
+        iconImageView.alphaValue = shows ? 0 : 1
+    }
+
     func configure(
         with tab: Tab,
         browserState: BrowserState?,
@@ -403,6 +422,9 @@ class PinnedTabItem: NSCollectionViewItem, NSMenuDelegate {
         statusModel.configure(with: tab, in: browserState)
         updateStatusBadge(isSuppressed: false)
         captureBadgeHost.bindCaptureState(of: [tab], into: &cancellables)
+        NotificationCenter.default.publisher(for: ForkTabNumbers.changedNotification)
+            .sink { [weak self] _ in self?.updateForkNumber() }
+            .store(in: &cancellables)
 
         setupFavicon()
         updateOpenIndicatorOpacity()

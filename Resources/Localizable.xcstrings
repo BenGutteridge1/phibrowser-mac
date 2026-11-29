@@ -105563,6 +105563,30 @@
         }
       }
     },
+    "settings.spaces.fork.numbersOnCommand.description" : {
+      "comment" : "Spaces settings - description under the toggle that shows tab numbers while Command is held",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Numbers replace tab icons in the sidebar and top bar, open folders included. A hidden top bar slides in."
+          }
+        }
+      }
+    },
+    "settings.spaces.fork.numbersOnCommand.title" : {
+      "comment" : "Spaces settings - toggle that shows each tab's Command-number shortcut in place of its icon while Command is held",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show tab numbers while holding ⌘"
+          }
+        }
+      }
+    },
     "settings.spaces.fork.numbersSkipPinned.description" : {
       "comment" : "Spaces settings - description under the toggle that makes Command-number shortcuts skip pinned tabs",
       "extractionState" : "extracted_with_value",

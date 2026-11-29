@@ -101,6 +101,25 @@ class BookmarkItemView: NSView {
         )
     }
 
+    /// Fork: the bookmark's ⌘-number in place of its favicon while ⌘ is
+    /// held (`ForkTabNumbers`).
+    private var forkNumberLabel: ForkTabNumberLabel?
+
+    private func updateForkNumber() {
+        let number = MainActor.assumeIsolated { ForkTabNumbers.shared.number(forBookmark: bookmark.guid) }
+        if number == nil, forkNumberLabel == nil { return }
+        let label = forkNumberLabel ?? {
+            let label = ForkTabNumberLabel()
+            addSubview(label)
+            forkNumberLabel = label
+            return label
+        }()
+        layoutSubtreeIfNeeded()
+        let shows = label.show(number, centeredOn: faviconImageView.frame)
+        faviconImageView.alphaValue = shows ? 0 : 1
+        secondaryFaviconImageView.alphaValue = shows ? 0 : 1
+    }
+
     /// A dot under the favicon while the bookmark has a tab open.
     private lazy var openIndicator: NSView = {
         let view = NSView()
@@ -174,6 +193,11 @@ class BookmarkItemView: NSView {
         setupUI()
         bindData()
         bindTheme()
+        if !bookmark.isFolder {
+            NotificationCenter.default.publisher(for: ForkTabNumbers.changedNotification)
+                .sink { [weak self] _ in self?.updateForkNumber() }
+                .store(in: &cancellables)
+        }
         // Expose each bar item to UI testing as a button; the bookmark bar
         // otherwise has no stable query surface for the test reset to clear.
         setAccessibilityElement(true)

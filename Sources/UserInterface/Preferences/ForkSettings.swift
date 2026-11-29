@@ -120,6 +120,7 @@ enum ForkSettings {
         static let translateEnglishVariant = "fork.translate.englishVariant"
         static let showsAutoplayButton = "fork.addressBar.showsAutoplay"
         static let showsReaderButton = "fork.addressBar.showsReader"
+        static let tabNumbersOnCommand = "fork.tabs.numbersOnCommand"
         static let tickTickCardSource = "fork.tickTickCardSource"
         /// The list the TickTick card last showed ("today", "next7", "inbox", "project:<id>").
         static let tickTickCardView = "fork.tickTickCardView"
@@ -185,6 +186,8 @@ enum ForkSettings {
     static var showsAutoplayButton: Bool { bool(Key.showsAutoplayButton, default: true) }
     /// The sidebar address bar's Reader View button. On by default.
     static var showsReaderButton: Bool { bool(Key.showsReaderButton, default: true) }
+    /// Holding ⌘ shows each tab's ⌘-number in place of its icon. On by default.
+    static var tabNumbersOnCommand: Bool { bool(Key.tabNumbersOnCommand, default: true) }
 
     /// Chromium's "Press Esc to exit full screen" bubble stays hidden. On by default.
     static var hidesFullscreenExitHint: Bool { bool(Key.hidesFullscreenExitHint, default: true) }

@@ -454,6 +454,39 @@ final class TabItemView: NSView {
         CATransaction.commit()
 
         layoutContent()
+        layoutForkNumber()
+    }
+
+    // MARK: - Fork: ⌘-number
+
+    private var forkNumberLabel: ForkTabNumberLabel?
+    private var forkNumbersSubscription: AnyCancellable?
+
+    /// While ⌘ is held (`ForkTabNumbers`), the tab's number takes its
+    /// favicon's place; the next layout gives the favicon back.
+    private func layoutForkNumber() {
+        if forkNumbersSubscription == nil {
+            forkNumbersSubscription = NotificationCenter.default
+                .publisher(for: ForkTabNumbers.changedNotification)
+                .sink { [weak self] _ in self?.needsLayout = true }
+        }
+        let number = MainActor.assumeIsolated { ForkTabNumbers.shared.number(forTab: sourceTab?.guid) }
+        guard let number else {
+            forkNumberLabel?.isHidden = true
+            return
+        }
+        let label = forkNumberLabel ?? {
+            let label = ForkTabNumberLabel()
+            addSubview(label)
+            forkNumberLabel = label
+            return label
+        }()
+        let slot = [faviconHostingView, muteButtonHostingView, recordingIconHostingView]
+            .first { !$0.isHidden }
+        label.show(number, centeredOn: slot?.frame ?? centeredFrame(for: TabStripMetrics.Content.faviconSize))
+        slot?.isHidden = true
+        for pane in mergedPanes { pane.faviconHostingView.isHidden = true }
+        openIndicatorHostingView.isHidden = true
     }
 
     private func centeredFrame(for size: CGSize) -> CGRect {

@@ -167,6 +167,7 @@ struct ForkTabExclusionSettingsRows: View {
     @AppStorage(ForkSettings.Key.tabSwitcherExcludesPinnedTabs) private var switcherSkipsPinned = true
     @AppStorage(ForkSettings.Key.numberShortcutsExcludePinnedTabs) private var numbersSkipPinned = true
     @AppStorage(ForkSettings.Key.tabSelectionExcludesClosedFolders) private var skipsClosedFolders = true
+    @AppStorage(ForkSettings.Key.tabNumbersOnCommand) private var numbersOnCommand = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -188,6 +189,13 @@ struct ForkTabExclusionSettingsRows: View {
                 description: NSLocalizedString("settings.spaces.fork.skipClosedFolders.description", value: "The Tab Switcher and ⌘1–⌘8 leave out tabs inside collapsed folders and tab groups.",
                     comment: "Spaces settings - description under the toggle that skips tabs in closed folders"),
                 isOn: $skipsClosedFolders)
+            Divider()
+            ForkToggleRow(
+                title: NSLocalizedString("settings.spaces.fork.numbersOnCommand.title", value: "Show tab numbers while holding ⌘",
+                    comment: "Spaces settings - toggle that shows each tab's Command-number shortcut in place of its icon while Command is held"),
+                description: NSLocalizedString("settings.spaces.fork.numbersOnCommand.description", value: "Numbers replace tab icons in the sidebar and top bar, open folders included. A hidden top bar slides in.",
+                    comment: "Spaces settings - description under the toggle that shows tab numbers while Command is held"),
+                isOn: $numbersOnCommand)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -378,6 +378,8 @@ final class TabViewModel {
     }
 
     private var configuredTabGuid: Int?
+    /// Fork: the tab this model shows, for its ⌘-number (`ForkTabNumbers`).
+    var forkTabGuid: Int? { configuredTabGuid }
     private var configurationGeneration: UInt64 = 0
 
     private func isCurrentConfiguration(expectedGuid: Int, expectedGeneration: UInt64) -> Bool {
