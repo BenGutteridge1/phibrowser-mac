@@ -26,7 +26,7 @@ final class ForkTabNumbers {
     static let shared = ForkTabNumbers()
     @ObservationIgnored static let changedNotification = Notification.Name("ForkTabNumbersChanged")
     /// How long ⌘ is held alone before the numbers show.
-    @ObservationIgnored static let holdDelay: TimeInterval = 0.25
+    @ObservationIgnored static let holdDelay: TimeInterval = 0.1
 
     /// The key window's numbers while they show; nil otherwise.
     private(set) var labels: Labels?
