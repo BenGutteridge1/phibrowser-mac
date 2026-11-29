@@ -282,6 +282,8 @@ final class ForkPinnedLivePreview: NSObject {
 
     private func show(url: String, beside anchor: NSView) {
         guard let state, let parent = anchor.window else { return }
+        returnToStartWork?.cancel()
+        returnToStartWork = nil
         let panel = self.panel ?? makePanel()
         let native = Self.nativeCard(for: url)
         if shownURL != url || nativeCard != native {
@@ -303,6 +305,7 @@ final class ForkPinnedLivePreview: NSObject {
         switch native {
         case .thunderbird:
             let mail = ForkThunderbirdMail.shared
+            mail.cardShown()
             mail.start()
             if mail.status == .connected { mail.refresh() }
         case .tickTick:
@@ -360,6 +363,29 @@ final class ForkPinnedLivePreview: NSObject {
         panel.orderOut(nil)
         removeScrollMonitor()
         pointerOverCard = false
+        if nativeCard == .thunderbird { ForkThunderbirdMail.shared.cardHidden() }
+        scheduleReturnToStart()
+    }
+
+    /// A web card (Gmail's site) left on a message goes back to the page it
+    /// opened on a minute after it went out of sight, like the Thunderbird
+    /// card (`ForkThunderbirdMail.cardHidden`). Shown again before then, it
+    /// stays where it was.
+    private var returnToStartWork: DispatchWorkItem?
+
+    private func scheduleReturnToStart() {
+        returnToStartWork?.cancel()
+        returnToStartWork = nil
+        guard nativeCard == nil, let url = shownURL, pages[url] != nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.returnToStartWork = nil
+            guard self.panel?.isVisible != true, let page = self.pages[url],
+                  let current = page.wrapper.urlString, current != url else { return }
+            page.wrapper.navigate(toURL: url)
+        }
+        returnToStartWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + ForkThunderbirdMail.returnToInboxDelay, execute: work)
     }
 
     /// The card never becomes key and sits in a child panel, so the wheel

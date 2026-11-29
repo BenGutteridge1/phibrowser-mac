@@ -148,8 +148,34 @@ final class ForkThunderbirdMail: ObservableObject {
     }
 
     func closeReader() {
+        returnToInboxWork?.cancel()
+        returnToInboxWork = nil
         openedMessage = nil
         openedBody = nil
+    }
+
+    /// How long a message stays open in a card that is out of sight before
+    /// the card goes back to the inbox.
+    static let returnToInboxDelay: TimeInterval = 60
+    private var returnToInboxWork: DispatchWorkItem?
+
+    /// The card went out of sight: a message left open there closes after a
+    /// while, so the next look at the card starts at the inbox.
+    func cardHidden() {
+        returnToInboxWork?.cancel()
+        guard openedMessage != nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            self?.returnToInboxWork = nil
+            self?.closeReader()
+        }
+        returnToInboxWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.returnToInboxDelay, execute: work)
+    }
+
+    /// The card is back in sight before then: the message stays.
+    func cardShown() {
+        returnToInboxWork?.cancel()
+        returnToInboxWork = nil
     }
 
     func setRead(_ message: Message, _ read: Bool) {
