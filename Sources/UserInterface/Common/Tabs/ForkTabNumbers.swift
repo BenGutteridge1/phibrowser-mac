@@ -9,7 +9,8 @@ import Observation
 /// Fork: hold ⌘ and every tab ⌘1–⌘9 can reach shows its number in place of
 /// its icon, in the sidebar and the top bar, bookmarks in open folders
 /// included (`BrowserState.forkTabNumberLabels`). A hidden top bar slides in
-/// while ⌘ is held and goes once a number is pressed or ⌘ let go.
+/// while ⌘ is held, through ⌘-number switches, and goes once ⌘ is let go.
+/// Either ⌘ key, or only the left or right one (Settings → Spaces).
 ///
 /// ⌘ has to be held alone for a moment, so a shortcut typed at speed never
 /// flashes the numbers. Observable: sidebar rows render inside observation
@@ -62,12 +63,35 @@ final class ForkTabNumbers {
         return labels.bookmarks[guid]
     }
 
+    /// Which ⌘ key holds the numbers up (Settings → Spaces).
+    enum CommandKey: String, CaseIterable {
+        case either, left, right
+    }
+
+    /// The device-dependent bits AppKit keeps in `modifierFlags` for each ⌘.
+    private static let leftCommandBit: UInt = 0x08
+    private static let rightCommandBit: UInt = 0x10
+
+    /// Whether the ⌘ the user chose is the one down.
+    private static func chosenCommandHeld(_ flags: NSEvent.ModifierFlags) -> Bool {
+        let left = flags.rawValue & leftCommandBit != 0
+        let right = flags.rawValue & rightCommandBit != 0
+        switch ForkSettings.tabNumbersCommandKey {
+        case .either: return true
+        case .left: return left
+        case .right: return right
+        }
+    }
+
+    private static func onlyCommand(_ flags: NSEvent.ModifierFlags) -> Bool {
+        flags.intersection(.deviceIndependentFlagsMask)
+            .subtracting([.capsLock, .numericPad, .function]) == .command
+    }
+
     private func handle(_ event: NSEvent) {
         switch event.type {
         case .flagsChanged:
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-                .subtracting([.capsLock, .numericPad, .function])
-            if flags == .command {
+            if Self.onlyCommand(event.modifierFlags), Self.chosenCommandHeld(event.modifierFlags) {
                 guard labels == nil, showWork == nil, ForkSettings.tabNumbersOnCommand else { return }
                 let work = DispatchWorkItem { [weak self] in
                     self?.showWork = nil
@@ -79,23 +103,40 @@ final class ForkTabNumbers {
                 end()
             }
         case .keyDown:
-            // ⌘ plus a key: a shortcut, not a look at the numbers. A number
-            // switches tab, and the bar that slid in goes once it has.
+            // ⌘ and a number switches tab: the numbers and the bar stay up
+            // while ⌘ is held, renumbered once the switch has run. Any other
+            // key is a shortcut, not a look at the numbers.
+            if labels != nil || showWork != nil, Self.onlyCommand(event.modifierFlags),
+               let key = event.charactersIgnoringModifiers, key.count == 1,
+               let digit = Int(key), (1...9).contains(digit) {
+                DispatchQueue.main.async { [weak self] in self?.refresh() }
+                return
+            }
             end()
         default:
             break
         }
     }
 
+    /// Renumbers for the key window while the numbers show.
+    private func refresh() {
+        guard labels != nil,
+              let controller = SpaceSessionControllersManager.shared.activeWindowController else { return }
+        let fresh = controller.browserState.forkTabNumberLabels()
+        guard fresh != labels else { return }
+        labels = fresh
+        NotificationCenter.default.post(name: Self.changedNotification, object: nil)
+    }
+
     private func show() {
-        guard NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+        guard Self.onlyCommand(NSEvent.modifierFlags),
               let controller = SpaceSessionControllersManager.shared.activeWindowController,
               controller.window?.isKeyWindow == true else { return }
         labels = controller.browserState.forkTabNumberLabels()
         NotificationCenter.default.post(name: Self.changedNotification, object: nil)
-        if controller.mainSplitViewController.webContentContainerViewController.forkSetCommandReveal(true) {
-            revealedFor = controller
-        }
+        // Held for as long as ⌘ is, whether the bar floats now or starts to.
+        controller.mainSplitViewController.webContentContainerViewController.forkSetCommandReveal(true)
+        revealedFor = controller
     }
 
     private func end() {

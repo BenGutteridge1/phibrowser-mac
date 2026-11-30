@@ -64,8 +64,10 @@ final class TopBarRevealController: NSObject {
     /// whether it slid in.
     @discardableResult
     func setCommandReveal(_ held: Bool) -> Bool {
-        guard isEnabled else { return false }
+        // Kept while the bar is docked too: if it starts floating while ⌘ is
+        // still held (a video starts), it floats in view.
         isCommandHeld = held
+        guard isEnabled else { return false }
         if held {
             guard !isRevealed else { return false }
             cancelTimers()
@@ -189,6 +191,11 @@ final class TopBarRevealController: NSObject {
         cancelTimers()
         if !enabled, isRevealed {
             isRevealed = false
+        }
+        // Fork: floating while ⌘ is held for the tab numbers, it starts out
+        // in view.
+        if enabled, isCommandHeld {
+            isRevealed = true
         }
     }
 

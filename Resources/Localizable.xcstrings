@@ -105599,6 +105599,54 @@
         }
       }
     },
+    "settings.spaces.fork.numbersCommandKey.either" : {
+      "comment" : "Spaces settings - option: either Command key shows the tab numbers",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Either"
+          }
+        }
+      }
+    },
+    "settings.spaces.fork.numbersCommandKey.left" : {
+      "comment" : "Spaces settings - option: only the left Command key shows the tab numbers",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Left ⌘"
+          }
+        }
+      }
+    },
+    "settings.spaces.fork.numbersCommandKey.right" : {
+      "comment" : "Spaces settings - option: only the right Command key shows the tab numbers",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Right ⌘"
+          }
+        }
+      }
+    },
+    "settings.spaces.fork.numbersCommandKey.title" : {
+      "comment" : "Spaces settings - picker for which Command key, held, shows the tab numbers",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "⌘ key that shows them"
+          }
+        }
+      }
+    },
     "settings.spaces.fork.numbersOnCommand.description" : {
       "comment" : "Spaces settings - description under the toggle that shows tab numbers while Command is held",
       "extractionState" : "extracted_with_value",

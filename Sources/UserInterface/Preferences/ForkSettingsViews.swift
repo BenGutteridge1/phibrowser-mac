@@ -183,6 +183,7 @@ struct ForkTabExclusionSettingsRows: View {
     @AppStorage(ForkSettings.Key.numberShortcutsExcludePinnedTabs) private var numbersSkipPinned = true
     @AppStorage(ForkSettings.Key.tabSelectionExcludesClosedFolders) private var skipsClosedFolders = true
     @AppStorage(ForkSettings.Key.tabNumbersOnCommand) private var numbersOnCommand = true
+    @AppStorage(ForkSettings.Key.tabNumbersCommandKey) private var numbersCommandKey = ForkTabNumbers.CommandKey.either.rawValue
 
     var body: some View {
         VStack(spacing: 0) {
@@ -211,6 +212,31 @@ struct ForkTabExclusionSettingsRows: View {
                 description: NSLocalizedString("settings.spaces.fork.numbersOnCommand.description", value: "Numbers replace tab icons in the sidebar and top bar, open folders included. A hidden top bar slides in.",
                     comment: "Spaces settings - description under the toggle that shows tab numbers while Command is held"),
                 isOn: $numbersOnCommand)
+            if numbersOnCommand {
+                Divider()
+                HStack(spacing: 12) {
+                    Text(NSLocalizedString("settings.spaces.fork.numbersCommandKey.title", value: "⌘ key that shows them",
+                        comment: "Spaces settings - picker for which Command key, held, shows the tab numbers"))
+                        .font(.system(size: 13))
+                        .themedForeground(.textPrimary)
+                    Spacer(minLength: 12)
+                    Picker("", selection: $numbersCommandKey) {
+                        Text(NSLocalizedString("settings.spaces.fork.numbersCommandKey.either", value: "Either",
+                            comment: "Spaces settings - option: either Command key shows the tab numbers"))
+                            .tag(ForkTabNumbers.CommandKey.either.rawValue)
+                        Text(NSLocalizedString("settings.spaces.fork.numbersCommandKey.left", value: "Left ⌘",
+                            comment: "Spaces settings - option: only the left Command key shows the tab numbers"))
+                            .tag(ForkTabNumbers.CommandKey.left.rawValue)
+                        Text(NSLocalizedString("settings.spaces.fork.numbersCommandKey.right", value: "Right ⌘",
+                            comment: "Spaces settings - option: only the right Command key shows the tab numbers"))
+                            .tag(ForkTabNumbers.CommandKey.right.rawValue)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+                .padding(.vertical, 12)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

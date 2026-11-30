@@ -122,6 +122,7 @@ enum ForkSettings {
         static let showsReaderButton = "fork.addressBar.showsReader"
         static let tabNumbersOnCommand = "fork.tabs.numbersOnCommand"
         static let topBarTabsScroll = "fork.topBar.tabsScroll"
+        static let tabNumbersCommandKey = "fork.tabs.numbersCommandKey"
         static let tickTickCardSource = "fork.tickTickCardSource"
         /// The list the TickTick card last showed ("today", "next7", "inbox", "project:<id>").
         static let tickTickCardView = "fork.tickTickCardView"
@@ -192,6 +193,12 @@ enum ForkSettings {
     /// Comfortable top bar: tabs keep their titles and the strip scrolls
     /// sideways, instead of tabs shrinking to their favicons. Off by default.
     static var topBarTabsScroll: Bool { bool(Key.topBarTabsScroll, default: false) }
+    /// The ⌘ key that shows the tab numbers: either (default), left or right.
+    @MainActor
+    static var tabNumbersCommandKey: ForkTabNumbers.CommandKey {
+        UserDefaults.standard.string(forKey: Key.tabNumbersCommandKey)
+            .flatMap(ForkTabNumbers.CommandKey.init(rawValue:)) ?? .either
+    }
 
     /// Chromium's "Press Esc to exit full screen" bubble stays hidden. On by default.
     static var hidesFullscreenExitHint: Bool { bool(Key.hidesFullscreenExitHint, default: true) }

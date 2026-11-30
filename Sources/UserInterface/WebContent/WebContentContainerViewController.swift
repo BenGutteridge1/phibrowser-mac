@@ -341,8 +341,7 @@ class WebContentContainerViewController: NSViewController {
     /// (`ForkTabNumbers`). Returns whether it slid in.
     @discardableResult
     func forkSetCommandReveal(_ held: Bool) -> Bool {
-        guard topBarFloats else { return false }
-        return topBarReveal.setCommandReveal(held)
+        topBarReveal.setCommandReveal(held)
     }
 
     /// The top bar is hidden (⌘S) and floats over the page when revealed.
@@ -2307,7 +2306,8 @@ class WebContentContainerViewController: NSViewController {
             view.layoutSubtreeIfNeeded()
             // Taller now; drawn from where its top was, then glides up.
             glidePage(pageLayer, from: Self.topEdgeShift(from: pageFrameBefore, to: pageLayer.frame), to: 0, holds: false)
-            topBarTopConstraint?.update(inset: floatingTopBarTop(revealed: false))
+            // Held in view by ⌘ for the tab numbers, it stays.
+            topBarTopConstraint?.update(inset: floatingTopBarTop(revealed: topBarReveal.isRevealed))
         } else {
             // Only the bar's constraints change now; the page keeps its size
             // until the bar has landed.
