@@ -134,7 +134,9 @@ final class ForkHistoryService {
         let textLiteral = String(data: try JSONSerialization.data(withJSONObject: [text]), encoding: .utf8)
             .map { String($0.dropFirst().dropLast()) } ?? "\"\""
         let begin = since.map { String(format: "%.0f", $0.timeIntervalSince1970 * 1000) } ?? "null"
-        return try await fetch("h.queryHistory(\(textLiteral),\(max(1, limit)),\(begin),true,true)", since: since, on: session)
+        // The last argument, the synced devices to show (2.19's framework),
+        // is empty for all of them, as the history page's own default.
+        return try await fetch("h.queryHistory(\(textLiteral),\(max(1, limit)),\(begin),true,true,[])", since: since, on: session)
     }
 
     /// Runs `call` against the history page's handler (`h`) and reads its
