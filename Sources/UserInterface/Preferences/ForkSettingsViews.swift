@@ -135,14 +135,35 @@ struct ForkTopBarVideoRow: View {
 /// titles and scroll sideways instead of shrinking.
 struct ForkTopBarScrollingTabsRow: View {
     @AppStorage(ForkSettings.Key.topBarTabsScroll) private var isEnabled = false
+    @AppStorage(ForkSettings.Key.topBarTabsScrollWidth) private var width = 100.0
 
     var body: some View {
-        ForkToggleRow(
-            title: NSLocalizedString("settings.general.fork.topBarTabsScroll.title", value: "Scroll top bar tabs instead of shrinking them",
-                comment: "General settings - toggle that makes the Comfortable top bar's tabs keep their titles and scroll sideways when they don't fit"),
-            description: NSLocalizedString("settings.general.fork.topBarTabsScroll.description", value: "In the Comfortable layout, tabs keep their titles, and you swipe sideways on the top bar to see the rest. A fade at an edge shows there are tabs past it, and a thin track under the tabs shows where you are.",
-                comment: "General settings - description under the toggle that makes top bar tabs scroll instead of shrinking"),
-            isOn: $isEnabled)
+        VStack(spacing: 0) {
+            ForkToggleRow(
+                title: NSLocalizedString("settings.general.fork.topBarTabsScroll.title", value: "Scroll top bar tabs instead of shrinking them",
+                    comment: "General settings - toggle that makes the Comfortable top bar's tabs keep their titles and scroll sideways when they don't fit"),
+                description: NSLocalizedString("settings.general.fork.topBarTabsScroll.descriptionWidth", value: "In the Comfortable layout, once tabs shrink to the width below, swipe sideways or turn the mouse wheel on the top bar to scroll them. They widen to their full width while you scroll and shrink back when you stop. A fade at an edge shows there are tabs past it.",
+                    comment: "General settings - description under the toggle that makes top bar tabs scroll instead of shrinking"),
+                isOn: $isEnabled)
+            if isEnabled {
+                Divider()
+                HStack(spacing: 12) {
+                    Text(NSLocalizedString("settings.general.fork.topBarTabsScrollWidth.title", value: "Start scrolling at",
+                        comment: "General settings - slider for how narrow top bar tabs get before the strip scrolls"))
+                        .font(.system(size: 13))
+                        .themedForeground(.textPrimary)
+                    Slider(value: $width, in: ForkSettings.topBarTabsScrollWidthRange, step: 10)
+                        .controlSize(.mini)
+                        .frame(maxWidth: 220)
+                    Text(String(format: NSLocalizedString("settings.general.fork.topBarTabsScrollWidth.value", value: "%d pt",
+                        comment: "General settings - the tab width, in points, at which top bar tabs start scrolling; %d is the number"), Int(width)))
+                        .font(.system(size: 12).monospacedDigit())
+                        .themedForeground(.textSecondary)
+                        .frame(width: 48, alignment: .trailing)
+                }
+                .padding(.vertical, 12)
+            }
+        }
     }
 }
 

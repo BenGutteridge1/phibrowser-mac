@@ -122,6 +122,7 @@ enum ForkSettings {
         static let showsReaderButton = "fork.addressBar.showsReader"
         static let tabNumbersOnCommand = "fork.tabs.numbersOnCommand"
         static let topBarTabsScroll = "fork.topBar.tabsScroll"
+        static let topBarTabsScrollWidth = "fork.topBar.tabsScrollWidth"
         static let tabNumbersCommandKey = "fork.tabs.numbersCommandKey"
         static let tickTickCardSource = "fork.tickTickCardSource"
         /// The list the TickTick card last showed ("today", "next7", "inbox", "project:<id>").
@@ -193,6 +194,12 @@ enum ForkSettings {
     /// Comfortable top bar: tabs keep their titles and the strip scrolls
     /// sideways, instead of tabs shrinking to their favicons. Off by default.
     static var topBarTabsScroll: Bool { bool(Key.topBarTabsScroll, default: false) }
+    /// The width scrolling top bar tabs shrink to before the strip scrolls.
+    static let topBarTabsScrollWidthRange: ClosedRange<Double> = 60...180
+    static var topBarTabsScrollWidth: CGFloat {
+        let stored = UserDefaults.standard.object(forKey: Key.topBarTabsScrollWidth) as? Double ?? 100
+        return CGFloat(min(max(stored, topBarTabsScrollWidthRange.lowerBound), topBarTabsScrollWidthRange.upperBound))
+    }
     /// The ⌘ key that shows the tab numbers: either (default), left or right.
     @MainActor
     static var tabNumbersCommandKey: ForkTabNumbers.CommandKey {

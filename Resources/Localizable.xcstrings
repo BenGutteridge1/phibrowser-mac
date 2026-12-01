@@ -76337,6 +76337,18 @@
         }
       }
     },
+    "settings.general.fork.topBarTabsScroll.descriptionWidth" : {
+      "comment" : "General settings - description under the toggle that makes top bar tabs scroll instead of shrinking",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "In the Comfortable layout, once tabs shrink to the width below, swipe sideways or turn the mouse wheel on the top bar to scroll them. They widen to their full width while you scroll and shrink back when you stop. A fade at an edge shows there are tabs past it."
+          }
+        }
+      }
+    },
     "settings.general.fork.topBarTabsScroll.title" : {
       "comment" : "General settings - toggle that makes the Comfortable top bar's tabs keep their titles and scroll sideways when they don't fit",
       "extractionState" : "extracted_with_value",
@@ -76345,6 +76357,30 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Scroll top bar tabs instead of shrinking them"
+          }
+        }
+      }
+    },
+    "settings.general.fork.topBarTabsScrollWidth.title" : {
+      "comment" : "General settings - slider for how narrow top bar tabs get before the strip scrolls",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Start scrolling at"
+          }
+        }
+      }
+    },
+    "settings.general.fork.topBarTabsScrollWidth.value" : {
+      "comment" : "General settings - the tab width, in points, at which top bar tabs start scrolling; %d is the number",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%d pt"
           }
         }
       }

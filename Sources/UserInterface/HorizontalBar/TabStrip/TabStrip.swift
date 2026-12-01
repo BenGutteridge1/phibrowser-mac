@@ -572,8 +572,17 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.currentScrollOffset = 0
+                self?.forkScrollExpanded = false
                 self?.needsLayout = true
             }
+            .store(in: &cancellables)
+        // The scrolling width relays the strip too.
+        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .map { _ in ForkSettings.topBarTabsScrollWidth }
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.needsLayout = true }
             .store(in: &cancellables)
 
         newTabButton.snp.makeConstraints { make in
@@ -1406,6 +1415,20 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
     }
 
     override func scrollWheel(with event: NSEvent) {
+        // Fork: scrolling tabs scroll only once they have shrunk to the set
+        // width; they then take their full width while scrolled, and shrink
+        // back once scrolling stops.
+        if ForkSettings.topBarTabsScroll {
+            guard forkTabsAtFloor || forkScrollExpanded else {
+                super.scrollWheel(with: event)
+                return
+            }
+            let isWheel = !event.hasPreciseScrollingDeltas && abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX)
+            if abs(event.scrollingDeltaX) > 0.01 || isWheel {
+                forkBeginScrolling(at: event)
+            }
+            forkScheduleScrollEnd()
+        }
         let visibleWidth = normalContainer.bounds.width
         if lastContentWidth <= visibleWidth {
             super.scrollWheel(with: event)
@@ -2025,6 +2048,13 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
             gapWidth: gapWidth
         )
 
+        // Fork: whether the tabs have shrunk to the scrolling width, which is
+        // when the strip scrolls at all.
+        if !isPinned, ForkSettings.topBarTabsScroll, !forkScrollExpanded, dragController.context == nil {
+            let floor = ForkSettings.topBarTabsScrollWidth
+            forkTabsAtFloor = layoutOutput.tabFrames.contains { $0.width > 0 && $0.width <= floor + 0.5 }
+        }
+
         updateViewPool(
             container: container,
             viewPool: &viewPool,
@@ -2105,8 +2135,11 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
             activeTabIndex: activeIndex,
             spacing: TabStripMetrics.Tab.spacing,
             idealTabWidth: TabStripMetrics.Tab.idealWidth,
-            // Fork: scrolling tabs keep their titles.
-            minTabWidth: ForkSettings.topBarTabsScroll ? Self.forkScrollingTabWidth : TabStripMetrics.Tab.minWidth,
+            // Fork: scrolling tabs shrink no further than the set width, and
+            // take their full width while being scrolled.
+            minTabWidth: ForkSettings.topBarTabsScroll
+                ? (forkScrollExpanded ? TabStripMetrics.Tab.idealWidth : ForkSettings.topBarTabsScrollWidth)
+                : TabStripMetrics.Tab.minWidth,
             activeTabWidth: activeTabWidth,
             tabHeight: TabStripMetrics.Strip.tabHeight,
             excludedTabIndex: excludedIndex,
@@ -3117,8 +3150,68 @@ final class TabStrip: NSView, TitlebarAwareHitTestable {
 
     // MARK: - Fork: scrolling tabs
 
-    /// A scrolling tab's width at its narrowest: room for its title.
-    static let forkScrollingTabWidth: CGFloat = 140
+    /// Tabs shrunk to the scrolling width (the last layout's).
+    private var forkTabsAtFloor = false
+    /// Tabs at their full width while the strip is being scrolled.
+    private var forkScrollExpanded = false
+    private var forkScrollEndWork: DispatchWorkItem?
+    /// How long after the last scroll event the tabs shrink back.
+    private static let forkScrollSettleDelay: TimeInterval = 0.6
+
+    /// The first scroll event: the tabs widen to their full width, the run
+    /// staying put under the pointer, and the track shows.
+    private func forkBeginScrolling(at event: NSEvent) {
+        guard !forkScrollExpanded else { return }
+        let pointerX = normalContainer.convert(event.locationInWindow, from: nil).x
+        forkSetScrollExpanded(true, anchorX: pointerX)
+        forkSetTrackShown(true)
+    }
+
+    private func forkScheduleScrollEnd() {
+        forkScrollEndWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.forkScrollEndWork = nil
+            self.forkSetTrackShown(false)
+            guard self.forkScrollExpanded, self.dragController.context == nil else { return }
+            let anchor = self.window.map { self.normalContainer.convert($0.mouseLocationOutsideOfEventStream, from: nil).x }
+            let inside = anchor.map { $0 >= 0 && $0 <= self.normalContainer.bounds.width } ?? false
+            self.forkSetScrollExpanded(false, anchorX: inside ? anchor! : self.normalContainer.bounds.width / 2)
+        }
+        forkScrollEndWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.forkScrollSettleDelay, execute: work)
+    }
+
+    /// Widens or shrinks the tabs, keeping the point of the run at `anchorX`
+    /// (in the container) where it is.
+    private func forkSetScrollExpanded(_ expanded: Bool, anchorX: CGFloat) {
+        let oldContent = max(1, lastContentWidth)
+        let anchorFraction = (currentScrollOffset + anchorX) / oldContent
+        forkScrollExpanded = expanded
+        hoveredTabIndex = nil
+        for view in normalTabViews.values { view.resetHoverState(immediately: true) }
+        performLayout(context: .stateChanged)
+        let visibleWidth = normalContainer.bounds.width
+        let maxScroll = max(0, lastContentWidth - visibleWidth)
+        let offset = max(0, min(anchorFraction * lastContentWidth - anchorX, maxScroll))
+        if abs(offset - currentScrollOffset) > 0.5 {
+            currentScrollOffset = offset
+            performLayout(context: .stateChanged)
+        }
+    }
+
+    private func forkSetTrackShown(_ shown: Bool) {
+        let alpha: CGFloat = shown ? 1 : 0
+        guard forkScrollTrack.alphaValue != alpha else { return }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            forkScrollTrack.alphaValue = alpha
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = shown ? 0.12 : 0.3
+            forkScrollTrack.animator().alphaValue = alpha
+        }
+    }
     /// How far an edge with tabs past it fades out.
     private static let forkScrollFadeWidth: CGFloat = 36
 
@@ -6441,6 +6534,7 @@ final class ForkTabScrollTrackView: NSView {
         thumb.cornerRadius = 1
         layer?.addSublayer(thumb)
         isHidden = true
+        alphaValue = 0
         updateColors()
     }
 

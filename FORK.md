@@ -35,8 +35,8 @@ All on the `phi-plus` branch, on top of Phi 2.19.0:
 - Hold ⌘ to see each tab's ⌘-number in place of its icon, open folders included; a hidden top bar
   slides in meanwhile (Settings → Spaces)
 - The mail card goes back to the inbox a minute after it hides with a message open
-- Top bar tabs can scroll sideways instead of shrinking (trackpad or mouse wheel), with edge fades and a
-  position track (Settings → General)
+- Top bar tabs can scroll sideways once they shrink to a set width (trackpad or mouse wheel), widening while
+  scrolled, with edge fades and a position track (Settings → General)
 - The last session restores after a crash or a forced quit
 - The Dock icon stays the one macOS draws (Chromium's download drawing is removed)
 
