@@ -105659,6 +105659,30 @@
         }
       }
     },
+    "settings.spaces.fork.commandReveals.description" : {
+      "comment" : "Spaces settings - description under the toggle that makes holding Command reveal the hidden top bar or tab panel",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A hidden top bar slides in, or in Floating Tabs the tab panel opens, for as long as ⌘ is held. ⌘S keeps it open."
+          }
+        }
+      }
+    },
+    "settings.spaces.fork.commandReveals.title" : {
+      "comment" : "Spaces settings - toggle: holding Command slides in a hidden top bar, or opens the Floating Tabs panel",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Holding ⌘ reveals the hidden top bar"
+          }
+        }
+      }
+    },
     "settings.spaces.fork.gmailCardSource.description" : {
       "comment" : "Spaces settings - description under the Gmail card source picker",
       "extractionState" : "extracted_with_value",
@@ -105762,7 +105786,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Numbers replace tab icons in the sidebar and top bar, open folders included. A hidden top bar slides in."
+            "value" : "Numbers replace tab icons in the sidebar, top bar and tab panel, open folders included."
           }
         }
       }

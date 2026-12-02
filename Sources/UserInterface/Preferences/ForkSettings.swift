@@ -124,6 +124,7 @@ enum ForkSettings {
         static let topBarTabsScroll = "fork.topBar.tabsScroll"
         static let topBarTabsScrollWidth = "fork.topBar.tabsScrollWidth"
         static let tabNumbersCommandKey = "fork.tabs.numbersCommandKey"
+        static let commandReveals = "fork.tabs.commandReveals"
         /// The Floating Tabs layout: Performance with no sidebar, tabs in a
         /// panel over the page (`ForkTabManager`).
         static let floatingTabsLayout = "fork.layout.floatingTabs"
@@ -201,6 +202,9 @@ enum ForkSettings {
     static var showsReaderButton: Bool { bool(Key.showsReaderButton, default: true) }
     /// Holding ⌘ shows each tab's ⌘-number in place of its icon. On by default.
     static var tabNumbersOnCommand: Bool { bool(Key.tabNumbersOnCommand, default: true) }
+    /// Holding ⌘ brings in a hidden top bar, or the Floating Tabs panel.
+    /// On by default.
+    static var commandReveals: Bool { bool(Key.commandReveals, default: true) }
     /// Comfortable top bar: tabs keep their titles and the strip scrolls
     /// sideways, instead of tabs shrinking to their favicons. Off by default.
     static var topBarTabsScroll: Bool { bool(Key.topBarTabsScroll, default: false) }

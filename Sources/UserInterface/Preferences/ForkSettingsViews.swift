@@ -235,6 +235,7 @@ struct ForkTabExclusionSettingsRows: View {
     @AppStorage(ForkSettings.Key.numberShortcutsExcludePinnedTabs) private var numbersSkipPinned = true
     @AppStorage(ForkSettings.Key.tabSelectionExcludesClosedFolders) private var skipsClosedFolders = true
     @AppStorage(ForkSettings.Key.tabNumbersOnCommand) private var numbersOnCommand = true
+    @AppStorage(ForkSettings.Key.commandReveals) private var commandReveals = true
     @AppStorage(ForkSettings.Key.tabNumbersCommandKey) private var numbersCommandKey = ForkTabNumbers.CommandKey.either.rawValue
 
     var body: some View {
@@ -261,10 +262,17 @@ struct ForkTabExclusionSettingsRows: View {
             ForkToggleRow(
                 title: NSLocalizedString("settings.spaces.fork.numbersOnCommand.title", value: "Show tab numbers while holding ⌘",
                     comment: "Spaces settings - toggle that shows each tab's Command-number shortcut in place of its icon while Command is held"),
-                description: NSLocalizedString("settings.spaces.fork.numbersOnCommand.description", value: "Numbers replace tab icons in the sidebar and top bar, open folders included. A hidden top bar slides in.",
+                description: NSLocalizedString("settings.spaces.fork.numbersOnCommand.description", value: "Numbers replace tab icons in the sidebar, top bar and tab panel, open folders included.",
                     comment: "Spaces settings - description under the toggle that shows tab numbers while Command is held"),
                 isOn: $numbersOnCommand)
-            if numbersOnCommand {
+            Divider()
+            ForkToggleRow(
+                title: NSLocalizedString("settings.spaces.fork.commandReveals.title", value: "Holding ⌘ reveals the hidden top bar",
+                    comment: "Spaces settings - toggle: holding Command slides in a hidden top bar, or opens the Floating Tabs panel"),
+                description: NSLocalizedString("settings.spaces.fork.commandReveals.description", value: "A hidden top bar slides in, or in Floating Tabs the tab panel opens, for as long as ⌘ is held. ⌘S keeps it open.",
+                    comment: "Spaces settings - description under the toggle that makes holding Command reveal the hidden top bar or tab panel"),
+                isOn: $commandReveals)
+            if numbersOnCommand || commandReveals {
                 Divider()
                 HStack(spacing: 12) {
                     Text(NSLocalizedString("settings.spaces.fork.numbersCommandKey.title", value: "⌘ key that shows them",

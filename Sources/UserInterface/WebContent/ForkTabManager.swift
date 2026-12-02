@@ -113,6 +113,13 @@ final class ForkTabManager: NSObject {
     static func toggle(in window: NSWindow?) {
         guard let controller = controller(for: window) else { return }
         let manager = manager(for: controller)
+        // ⌘S while holding ⌘ opened the panel: it stays, now as if ⌘S had
+        // opened it, rather than shutting under the user.
+        if manager.openedByCommand {
+            manager.openedByCommand = false
+            manager.search.focus()
+            return
+        }
         manager.isOpen ? manager.close(animated: true) : manager.open()
     }
 
@@ -123,7 +130,8 @@ final class ForkTabManager: NSObject {
         let manager = manager(for: controller)
         if held {
             guard !manager.isOpen else { return }
-            manager.open()
+            // Opened for a look while ⌘ is held: the page keeps the keyboard.
+            manager.open(focusesSearch: false)
             manager.openedByCommand = true
         } else if manager.openedByCommand {
             manager.openedByCommand = false
@@ -255,7 +263,7 @@ final class ForkTabManager: NSObject {
 
     // MARK: Open and close
 
-    func open() {
+    func open(focusesSearch: Bool = true) {
         guard let controller, !isOpen else { return }
         guard let host = controller.isHosted ? controller.shellSplit?.view : controller.contentViewController?.view else { return }
         isOpen = true
@@ -278,7 +286,7 @@ final class ForkTabManager: NSObject {
         animateIn()
         // The top row measures its zones once it has laid out: fit to it.
         DispatchQueue.main.async { [weak self] in self?.resizeToFit(animated: false) }
-        search.focus()
+        if focusesSearch { search.focus() }
         installKeyMonitor()
     }
 

@@ -35,6 +35,8 @@ final class ForkTabNumbers {
     @ObservationIgnored private var monitor: Any?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var showWork: DispatchWorkItem?
+    /// ⌘ is being held for the numbers, the reveal, or both.
+    @ObservationIgnored private var isHolding = false
     /// The window whose top bar slid in for the numbers.
     @ObservationIgnored private weak var revealedFor: SpaceSessionController?
 
@@ -68,18 +70,18 @@ final class ForkTabNumbers {
         case either, left, right
     }
 
-    /// The device-dependent bits AppKit keeps in `modifierFlags` for each ⌘.
-    private static let leftCommandBit: UInt = 0x08
-    private static let rightCommandBit: UInt = 0x10
+    /// The key codes of the two ⌘ keys.
+    private static let leftCommandKey: UInt16 = 55
+    private static let rightCommandKey: UInt16 = 54
 
-    /// Whether the ⌘ the user chose is the one down.
-    private static func chosenCommandHeld(_ flags: NSEvent.ModifierFlags) -> Bool {
-        let left = flags.rawValue & leftCommandBit != 0
-        let right = flags.rawValue & rightCommandBit != 0
+    /// Whether `event` is the ⌘ the user chose going down. Read from the
+    /// key itself: a modifier state macOS re-sends as focus moves carries
+    /// no key, and is never a press.
+    private static func isChosenCommandPress(_ event: NSEvent) -> Bool {
         switch ForkSettings.tabNumbersCommandKey {
-        case .either: return true
-        case .left: return left
-        case .right: return right
+        case .either: return event.keyCode == leftCommandKey || event.keyCode == rightCommandKey
+        case .left: return event.keyCode == leftCommandKey
+        case .right: return event.keyCode == rightCommandKey
         }
     }
 
@@ -91,8 +93,16 @@ final class ForkTabNumbers {
     private func handle(_ event: NSEvent) {
         switch event.type {
         case .flagsChanged:
-            if Self.onlyCommand(event.modifierFlags), Self.chosenCommandHeld(event.modifierFlags) {
-                guard labels == nil, showWork == nil, ForkSettings.tabNumbersOnCommand else { return }
+            let commandOnly = Self.onlyCommand(event.modifierFlags)
+            if isHolding || showWork != nil {
+                // ⌘ still down alone: the same hold, whatever re-sent it
+                // (the panel taking focus re-sends the modifiers). Only
+                // letting go, or another modifier, ends it.
+                if !commandOnly { end() }
+                return
+            }
+            if commandOnly, Self.isChosenCommandPress(event) {
+                guard ForkSettings.tabNumbersOnCommand || ForkSettings.commandReveals else { return }
                 let work = DispatchWorkItem { [weak self] in
                     self?.showWork = nil
                     self?.show()
@@ -106,7 +116,7 @@ final class ForkTabNumbers {
             // ⌘ and a number switches tab: the numbers and the bar stay up
             // while ⌘ is held, renumbered once the switch has run. Any other
             // key is a shortcut, not a look at the numbers.
-            if labels != nil || showWork != nil, Self.onlyCommand(event.modifierFlags),
+            if isHolding || showWork != nil, Self.onlyCommand(event.modifierFlags),
                let key = event.charactersIgnoringModifiers, key.count == 1,
                let digit = Int(key), (1...9).contains(digit) {
                 DispatchQueue.main.async { [weak self] in self?.refresh() }
@@ -132,10 +142,14 @@ final class ForkTabNumbers {
         guard Self.onlyCommand(NSEvent.modifierFlags),
               let controller = SpaceSessionControllersManager.shared.activeWindowController,
               controller.window?.isKeyWindow == true else { return }
-        labels = controller.browserState.forkTabNumberLabels()
-        NotificationCenter.default.post(name: Self.changedNotification, object: nil)
+        isHolding = true
+        if ForkSettings.tabNumbersOnCommand {
+            labels = controller.browserState.forkTabNumberLabels()
+            NotificationCenter.default.post(name: Self.changedNotification, object: nil)
+        }
         // Held for as long as ⌘ is, whether the bar floats now or starts to;
-        // in Floating Tabs, the tab panel opens instead.
+        // in Floating Tabs, the tab panel opens instead. A setting of its own.
+        guard ForkSettings.commandReveals else { return }
         if ForkTabManager.isLayoutActive {
             ForkTabManager.setCommandReveal(true, in: controller.window)
         } else {
@@ -147,6 +161,7 @@ final class ForkTabNumbers {
     private func end() {
         showWork?.cancel()
         showWork = nil
+        isHolding = false
         if let controller = revealedFor {
             revealedFor = nil
             // After this turn, so a pressed number switches tab first.
