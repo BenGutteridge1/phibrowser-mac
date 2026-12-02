@@ -266,6 +266,7 @@ final class ForkTabManagerColumnView: NSView, NSTableViewDataSource, NSTableView
         tableView.delegate = self
         tableView.target = self
         tableView.action = #selector(rowClicked)
+        tableView.doubleAction = #selector(rowDoubleClicked)
         tableView.registerForDraggedTypes([ForkTabManager.tabPasteboardType, ForkTabManager.bookmarkPasteboardType])
         tableView.setDraggingSourceOperationMask(.move, forLocal: true)
         tableView.draggingDestinationFeedbackStyle = .regular
@@ -472,10 +473,33 @@ final class ForkTabManagerColumnView: NSView, NSTableViewDataSource, NSTableView
         let row = tableView.clickedRow
         guard row >= 0, row < items.count else { return }
         let item = items[row]
+        ForkTabClickDeferral.cancel()
         if case .folder(let folder, _, _) = item {
             onToggleFolder?(folder)
         }
+        // With double-click to close on, a tab waits a moment for a second
+        // click before it is chosen, as in the sidebar and the top bar, so a
+        // double-click closes it without switching to it (or shutting the
+        // panel) first. The current tab waits too: choosing it shuts the
+        // panel.
+        if case .tab = item, Self.doubleClickClosesTabs(NSApp.currentEvent?.modifierFlags ?? []) {
+            ForkTabClickDeferral.deferSwitch { [weak self] in self?.onChoose?(item) }
+            return
+        }
         onChoose?(item)
+    }
+
+    /// The second click of a double-click on a tab closes it.
+    @objc private func rowDoubleClicked() {
+        let row = tableView.clickedRow
+        ForkTabClickDeferral.cancel()
+        guard row >= 0, row < items.count, case .tab(let tab) = items[row] else { return }
+        _ = tab.closeOnDoubleClick(modifierFlags: NSApp.currentEvent?.modifierFlags ?? [])
+    }
+
+    private static func doubleClickClosesTabs(_ flags: NSEvent.ModifierFlags) -> Bool {
+        PhiPreferences.GeneralSettings.doubleClickToCloseTabs.loadValue()
+            && flags.intersection([.command, .shift, .option, .control]).isEmpty
     }
 
     // MARK: Drag and drop
