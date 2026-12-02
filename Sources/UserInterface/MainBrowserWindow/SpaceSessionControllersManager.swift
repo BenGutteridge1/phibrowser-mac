@@ -74,6 +74,8 @@ class SpaceSessionControllersManager: MainBrowserWindowLookup {
         }
     }
     private var windowControllers: Set<SpaceSessionController> = []
+    /// Fork: every browser window's controller (`ForkTabManager`).
+    var forkAllControllers: [SpaceSessionController] { Array(windowControllers) }
 
     @MainActor
     func revokeOmniboxContexts(reason: String, account: Account? = nil, permanently: Bool = false) {

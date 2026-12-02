@@ -124,6 +124,16 @@ enum ForkSettings {
         static let topBarTabsScroll = "fork.topBar.tabsScroll"
         static let topBarTabsScrollWidth = "fork.topBar.tabsScrollWidth"
         static let tabNumbersCommandKey = "fork.tabs.numbersCommandKey"
+        /// The Floating Tabs layout: Performance with no sidebar, tabs in a
+        /// panel over the page (`ForkTabManager`).
+        static let floatingTabsLayout = "fork.layout.floatingTabs"
+        static let tabManagerOpensFromEdge = "fork.tabManager.opensFromEdge"
+        static let tabManagerClosesOnChoice = "fork.tabManager.closesOnChoice"
+        static let tabManagerShowsTidy = "fork.tabManager.showsTidy"
+        static let tabManagerShowsClearAll = "fork.tabManager.showsClearAll"
+        static let tabManagerTransparent = "fork.tabManager.transparent"
+        /// Column widths, per Space: `fork.tabManager.widths.<spaceId>`.
+        static let tabManagerWidthsPrefix = "fork.tabManager.widths."
         static let tickTickCardSource = "fork.tickTickCardSource"
         /// The list the TickTick card last showed ("today", "next7", "inbox", "project:<id>").
         static let tickTickCardView = "fork.tickTickCardView"
@@ -194,6 +204,16 @@ enum ForkSettings {
     /// Comfortable top bar: tabs keep their titles and the strip scrolls
     /// sideways, instead of tabs shrinking to their favicons. Off by default.
     static var topBarTabsScroll: Bool { bool(Key.topBarTabsScroll, default: false) }
+    static var floatingTabsLayout: Bool { bool(Key.floatingTabsLayout, default: false) }
+    /// Floating Tabs: the pointer at the window's sidebar edge opens the panel.
+    static var tabManagerOpensFromEdge: Bool { bool(Key.tabManagerOpensFromEdge, default: true) }
+    /// Floating Tabs: choosing a tab closes the panel.
+    static var tabManagerClosesOnChoice: Bool { bool(Key.tabManagerClosesOnChoice, default: true) }
+    static var tabManagerShowsTidy: Bool { bool(Key.tabManagerShowsTidy, default: true) }
+    static var tabManagerShowsClearAll: Bool { bool(Key.tabManagerShowsClearAll, default: true) }
+    /// Floating Tabs: the panel is see-through by the Space theme's own
+    /// transparency, as the sidebar revealed on hover is; off, it is opaque.
+    static var tabManagerTransparent: Bool { bool(Key.tabManagerTransparent, default: true) }
     /// The width scrolling top bar tabs shrink to before the strip scrolls.
     static let topBarTabsScrollWidthRange: ClosedRange<Double> = 60...180
     static var topBarTabsScrollWidth: CGFloat {

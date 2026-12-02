@@ -276,6 +276,8 @@ extension AppController {
     static let layoutModeNavigationAtTopItemTag = 500006
     static let layoutModeTraditionalItemTag = 500007
     static let layoutModeTitleItemTag = 500008
+    /// Fork: the Floating Tabs layout (`ForkTabManager`).
+    static let layoutModeFloatingTabsItemTag = 500009
     static let whatsNewItemTag = 500009
     static let improveTranslationsItemTag = 500028
     static let bookmarksMenuItemTag = 500010
@@ -437,6 +439,7 @@ extension AppController {
                     item.tag == AppController.layoutModeNavigationAtTopItemTag ||
                     item.tag == AppController.layoutModeTraditionalItemTag ||
                     item.tag == AppController.layoutModeTitleItemTag ||
+                    item.tag == AppController.layoutModeFloatingTabsItemTag ||
                     item.tag == AppController.agentAutoViewItemTag ||
                     item.tag == AppController.agentTranscriptItemTag
                 }
@@ -511,6 +514,13 @@ extension AppController {
                 traditionalLayoutItem.tag = AppController.layoutModeTraditionalItemTag
                 traditionalLayoutItem.target = self
                 submenu.addItem(traditionalLayoutItem)
+
+                let floatingTabsItem = NSMenuItem(title: ForkTabManager.displayName,
+                                                  action: #selector(selectLayoutMode(_:)),
+                                                  keyEquivalent: "")
+                floatingTabsItem.tag = AppController.layoutModeFloatingTabsItemTag
+                floatingTabsItem.target = self
+                submenu.addItem(floatingTabsItem)
 
                 let bookmarkBarSeparator = NSMenuItem.separator()
                 bookmarkBarSeparator.tag = AppController.viewMenuPhiSectionSeparatorTag
@@ -1765,11 +1775,13 @@ extension AppController {
 
         switch menuItem.tag {
         case AppController.layoutModeDefaultItemTag:
-            PhiPreferences.GeneralSettings.saveLayoutMode(.performance)
+            ForkTabManager.selectLayout(floatingTabs: false, otherwise: .performance)
         case AppController.layoutModeNavigationAtTopItemTag:
-            PhiPreferences.GeneralSettings.saveLayoutMode(.balanced)
+            ForkTabManager.selectLayout(floatingTabs: false, otherwise: .balanced)
         case AppController.layoutModeTraditionalItemTag:
-            PhiPreferences.GeneralSettings.saveLayoutMode(.comfortable)
+            ForkTabManager.selectLayout(floatingTabs: false, otherwise: .comfortable)
+        case AppController.layoutModeFloatingTabsItemTag:
+            ForkTabManager.selectLayout(floatingTabs: true)
         default:
             break
         }
@@ -3627,7 +3639,9 @@ extension AppController {
         // hide its top bar.
         if item.action == #selector(toggleSidebar(_:)) {
             if let menuItem = item as? NSMenuItem {
-                menuItem.title = PhiPreferences.GeneralSettings.loadLayoutMode().isTraditional
+                menuItem.title = ForkTabManager.isLayoutActive
+                    ? NSLocalizedString("app.viewMenu.toggleTabPanel", value: "Toggle Tab Panel", comment: "View menu - Menu item, in the Floating Tabs layout, that opens or closes the tab panel")
+                    : PhiPreferences.GeneralSettings.loadLayoutMode().isTraditional
                     ? NSLocalizedString("app.viewMenu.toggleTopBar", value: "Toggle Top Bar", comment: "View menu - Menu item, in the Comfortable layout, that shows or hides the top bar")
                     : NSLocalizedString("app.viewMenu.toggleSidebar", value: "Toggle Sidebar", comment: "View menu - Menu item to show or hide the sidebar")
             }
@@ -3686,7 +3700,9 @@ extension AppController {
 
                 switch menuItem.tag {
                 case AppController.layoutModeDefaultItemTag:
-                    menuItem.state = (layoutMode == .performance) ? .on : .off
+                    menuItem.state = (layoutMode == .performance && !ForkTabManager.isLayoutActive) ? .on : .off
+                case AppController.layoutModeFloatingTabsItemTag:
+                    menuItem.state = ForkTabManager.isLayoutActive ? .on : .off
                 case AppController.layoutModeNavigationAtTopItemTag:
                     menuItem.state = (layoutMode == .balanced) ? .on : .off
                 case AppController.layoutModeTraditionalItemTag:

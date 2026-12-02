@@ -227,7 +227,8 @@ final class ShellSplitViewController: NSViewController {
         // A toggle during a hand-off starts from the hand-off's end state.
         floatingSidebarHost.finishSidebarHandOffImmediately()
         sidebarHost.setResidentsHidden(false)
-        let target = isTraditionalLayout || collapsed
+        // Fork: Floating Tabs keeps the column shut too.
+        let target = isTraditionalLayout || collapsed || ForkTabManager.isLayoutActive
         let shouldAnimate = animated && !floatingSidebarHost.prefersReducedMotion()
         if animated, transitions.isCollapsed != target,
            handOffSidebar(collapsing: target, animated: shouldAnimate, completion: completion) {

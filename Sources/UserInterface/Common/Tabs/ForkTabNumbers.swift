@@ -134,8 +134,13 @@ final class ForkTabNumbers {
               controller.window?.isKeyWindow == true else { return }
         labels = controller.browserState.forkTabNumberLabels()
         NotificationCenter.default.post(name: Self.changedNotification, object: nil)
-        // Held for as long as ⌘ is, whether the bar floats now or starts to.
-        controller.mainSplitViewController.webContentContainerViewController.forkSetCommandReveal(true)
+        // Held for as long as ⌘ is, whether the bar floats now or starts to;
+        // in Floating Tabs, the tab panel opens instead.
+        if ForkTabManager.isLayoutActive {
+            ForkTabManager.setCommandReveal(true, in: controller.window)
+        } else {
+            controller.mainSplitViewController.webContentContainerViewController.forkSetCommandReveal(true)
+        }
         revealedFor = controller
     }
 
@@ -147,6 +152,7 @@ final class ForkTabNumbers {
             // After this turn, so a pressed number switches tab first.
             DispatchQueue.main.async {
                 controller.mainSplitViewController.webContentContainerViewController.forkSetCommandReveal(false)
+                ForkTabManager.setCommandReveal(false, in: controller.window)
             }
         }
         guard labels != nil else { return }

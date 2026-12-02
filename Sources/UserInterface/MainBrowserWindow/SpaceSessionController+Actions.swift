@@ -136,6 +136,11 @@ extension SpaceSessionController {
     }
     
     @objc func toggleOmniBox(fromAddressBar: Bool, addressView: NSView? = nil) {
+        // Fork: the Floating Tabs panel makes way for the address bar, which
+        // opens centred even from the panel's own address field.
+        let addressView = MainActor.assumeIsolated {
+            ForkTabManager.omniboxWillOpen(in: window, anchor: addressView)
+        }
         if searchTabsContainerViewController?.hasShown ?? false {
             searchTabsContainerViewController?.hideSearchTabs()
         }

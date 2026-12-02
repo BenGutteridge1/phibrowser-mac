@@ -165,10 +165,14 @@ private struct AppearanceSectionView: View {
             get: { LayoutMode(rawValue: layoutModeRawValue) ?? PhiPreferences.GeneralSettings.loadLayoutMode() },
             set: { mode in
                 layoutModeRawValue = mode.rawValue
-                PhiPreferences.GeneralSettings.saveLayoutMode(mode)
+                floatingTabs = false
+                ForkTabManager.selectLayout(floatingTabs: false, otherwise: mode)
             }
         )
     }
+
+    /// Fork: the Floating Tabs layout (Performance, tabs in a panel).
+    @AppStorage(ForkSettings.Key.floatingTabsLayout) private var floatingTabs = false
 
     var body: some View {
         GeneralSectionView(title: NSLocalizedString("settings.general.appearance.sectionTitle", value: "Appearance", comment: "General settings - Appearance section title")) {
@@ -179,10 +183,20 @@ private struct AppearanceSectionView: View {
                             GeneralSttingCardView(
                                 image: Image(layoutImageResource(for: mode)),
                                 action: { selectedLayoutMode.wrappedValue = mode },
-                                selected: selectedLayoutMode.wrappedValue == mode,
+                                selected: selectedLayoutMode.wrappedValue == mode && !floatingTabs,
                                 title: mode.displayName
                             )
                         }
+                        GeneralSttingCardView(
+                            image: Image(.tabLayoutPerformance),
+                            action: {
+                                layoutModeRawValue = LayoutMode.performance.rawValue
+                                floatingTabs = true
+                                ForkTabManager.selectLayout(floatingTabs: true)
+                            },
+                            selected: floatingTabs && selectedLayoutMode.wrappedValue == .performance,
+                            title: ForkTabManager.displayName
+                        )
                     }
                 }
 
@@ -478,6 +492,8 @@ private struct BrowsingSectionView: View {
                     ForkTopBarVideoRow()
                     Divider()
                     ForkTopBarScrollingTabsRow()
+                    Divider()
+                    ForkFloatingTabsRows()
                 }
             }
         }

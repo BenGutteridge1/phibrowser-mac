@@ -13,7 +13,9 @@ final class SidebarMediaController: ObservableObject {
     struct Surface: Hashable {
         /// `topBar`: the Comfortable top bar's player, which only ever shows
         /// the compact transport row.
-        enum Kind: Hashable { case docked, floating, topBar }
+        /// `panel` (fork): the Floating Tabs panel's player
+        /// (`ForkTabManager`), which expands as the sidebar's does.
+        enum Kind: Hashable { case docked, floating, topBar, panel }
         let sessionID: ObjectIdentifier?
         let kind: Kind
 
@@ -295,6 +297,7 @@ final class SidebarMediaController: ObservableObject {
         let eligible = activeSurfaces.filter { accepts($0) }
         let presented: Surface? = !isEnabled ? nil
             : eligible.first(where: { $0.kind == .floating })
+                ?? eligible.first(where: { $0.kind == .panel })
                 ?? eligible.first(where: { $0.kind == .docked })
                 ?? eligible.first(where: { $0.kind == .topBar })
         if activeSurface != presented {

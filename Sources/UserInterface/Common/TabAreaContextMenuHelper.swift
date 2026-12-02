@@ -94,6 +94,10 @@ final class TabAreaContextMenuHelper: NSObject {
         )
         buttonsItem.submenu = buildButtonsSubmenu()
         menu.addItem(buttonsItem)
+        // Fork: the Floating Tabs panel's own buttons and behaviour.
+        if ForkTabManager.isLayoutActive {
+            MainActor.assumeIsolated { ForkTabManager.appendContextMenuItems(to: menu) }
+        }
     }
 
     /// The Space root row's "…" menu: the tab area menu without its reopen,
@@ -196,7 +200,11 @@ final class TabAreaContextMenuHelper: NSObject {
     @objc private func switchLayoutMode(_ sender: NSMenuItem) {
         guard let rawValue = sender.representedObject as? String,
               let mode = LayoutMode(rawValue: rawValue) else { return }
-        PhiPreferences.GeneralSettings.saveLayoutMode(mode)
+        ForkTabManager.selectLayout(floatingTabs: false, otherwise: mode)
+    }
+
+    @objc private func switchToFloatingTabs() {
+        ForkTabManager.selectLayout(floatingTabs: true)
     }
 
     @objc private func toggleButtonVisibility(_ sender: NSMenuItem) {
@@ -327,6 +335,7 @@ final class TabAreaContextMenuHelper: NSObject {
     private func buildLayoutSubmenu() -> NSMenu {
         let submenu = NSMenu()
         let currentMode = browserState?.layoutMode
+        let floatingTabs = ForkTabManager.isLayoutActive
         for mode in LayoutMode.allCases {
             let item = NSMenuItem(
                 title: mode.displayName,
@@ -335,9 +344,15 @@ final class TabAreaContextMenuHelper: NSObject {
             )
             item.representedObject = mode.rawValue
             item.target = self
-            item.state = (mode == currentMode) ? .on : .off
+            item.state = (mode == currentMode && !floatingTabs) ? .on : .off
             submenu.addItem(item)
         }
+        // Fork: Floating Tabs, Performance with the tabs in a panel.
+        let floatingItem = NSMenuItem(title: ForkTabManager.displayName,
+                                      action: #selector(switchToFloatingTabs), keyEquivalent: "")
+        floatingItem.target = self
+        floatingItem.state = floatingTabs ? .on : .off
+        submenu.addItem(floatingItem)
         return submenu
     }
 }

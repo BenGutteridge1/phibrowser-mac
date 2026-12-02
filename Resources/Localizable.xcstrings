@@ -76325,6 +76325,66 @@
         }
       }
     },
+    "settings.general.fork.tabManagerClosesOnChoice.title" : {
+      "comment" : "General settings - toggle: in the Floating Tabs layout, choosing a tab closes the tab panel",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Floating Tabs: close after choosing a tab"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabManagerOpensFromEdge.description" : {
+      "comment" : "General settings - description under the Floating Tabs edge toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Moving the pointer to the window's edge opens the tab panel, where the sidebar would slide in. ⌘S always opens and closes it."
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabManagerOpensFromEdge.title" : {
+      "comment" : "General settings - toggle: in the Floating Tabs layout, moving the pointer to the window's sidebar edge opens the tab panel",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Floating Tabs: open from the window's edge"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabManagerTransparent.description" : {
+      "comment" : "General settings - description under the Floating Tabs see-through toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The tab panel takes the Space theme's transparency, as the sidebar revealed on hover does. Off, it is opaque."
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabManagerTransparent.title" : {
+      "comment" : "General settings - toggle: the Floating Tabs panel is see-through by the Space theme's transparency",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Floating Tabs: see-through panel"
+          }
+        }
+      }
+    },
     "settings.general.fork.topBarTabsScroll.description" : {
       "comment" : "General settings - description under the toggle that makes top bar tabs scroll instead of shrinking",
       "extractionState" : "extracted_with_value",
@@ -77005,6 +77065,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "舒適"
+          }
+        }
+      }
+    },
+    "settings.general.layoutMode.floatingTabsOption" : {
+      "comment" : "Layout option - no sidebar; tabs live in a panel that opens over the page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Floating Tabs"
           }
         }
       }
@@ -134468,6 +134540,174 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待載入設定檔"
+          }
+        }
+      }
+    },
+    "tabManager.group.close" : {
+      "comment" : "Floating Tabs panel - button on a tab group's column that closes the group and every tab in it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Close group and its tabs"
+          }
+        }
+      }
+    },
+    "tabManager.group.namePlaceholder" : {
+      "comment" : "Floating Tabs panel - placeholder of a tab group's name field while it has no name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Name this group"
+          }
+        }
+      }
+    },
+    "tabManager.group.ungroup" : {
+      "comment" : "Floating Tabs panel - button on a tab group's column that moves its tabs out of the group, ending the group",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ungroup tabs"
+          }
+        }
+      }
+    },
+    "tabManager.menu.closesOnChoice" : {
+      "comment" : "Floating Tabs panel - right-click menu item: choosing a tab closes the panel",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Close After Choosing a Tab"
+          }
+        }
+      }
+    },
+    "tabManager.menu.opensFromEdge" : {
+      "comment" : "Floating Tabs panel - right-click menu item: moving the pointer to the window's edge opens the panel",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open from the Window's Edge"
+          }
+        }
+      }
+    },
+    "tabManager.menu.showClearAll" : {
+      "comment" : "Floating Tabs panel - right-click menu item that shows or hides the Clear All Tabs button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Clear All Tabs Button"
+          }
+        }
+      }
+    },
+    "tabManager.menu.showTidy" : {
+      "comment" : "Floating Tabs panel - right-click menu item that shows or hides the Tidy Tabs button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Tidy Tabs Button"
+          }
+        }
+      }
+    },
+    "tabManager.menu.transparent" : {
+      "comment" : "Floating Tabs panel - right-click menu item: the tab panel is see-through by the Space theme's transparency",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "See-Through Panel"
+          }
+        }
+      }
+    },
+    "tabManager.row.close" : {
+      "comment" : "Floating Tabs panel - accessibility label of the close button on a tab's row",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Close tab"
+          }
+        }
+      }
+    },
+    "tabManager.search.icon" : {
+      "comment" : "Floating Tabs panel - accessibility description of the tab search icon",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Search tabs"
+          }
+        }
+      }
+    },
+    "tabManager.search.placeholder" : {
+      "comment" : "Floating Tabs panel - tab search placeholder",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Search tabs"
+          }
+        }
+      }
+    },
+    "tabManager.search.scopedPlaceholder" : {
+      "comment" : "Floating Tabs panel - tab search placeholder while it is narrowed to a folder or tab group; %@ is its name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Search %@"
+          }
+        }
+      }
+    },
+    "tabManager.search.scopeHint" : {
+      "comment" : "Floating Tabs panel - hint that pressing Tab narrows the search to a folder or tab group; %@ is its name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "⇥ Search in %@"
+          }
+        }
+      }
+    },
+    "tabManager.tidy" : {
+      "comment" : "Floating Tabs panel - tooltip of the button that organizes the Space's tabs with AI",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tidy tabs"
           }
         }
       }

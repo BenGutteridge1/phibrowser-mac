@@ -1543,6 +1543,11 @@ class BrowserState {
     func toggleSidebar(_ collapse: Bool? = nil) {
         MainActor.assumeIsolated {
             guard !isKioskWindow else { return }
+            // Fork: Floating Tabs has no sidebar; ⌘S opens and shuts the tab panel.
+            if ForkTabManager.isLayoutActive {
+                ForkTabManager.toggle(in: windowController?.window)
+                return
+            }
             if layoutMode.isTraditional {
                 windowController?.mainSplitViewController.setTopBarHidden(collapse ?? !topBarHidden)
                 return

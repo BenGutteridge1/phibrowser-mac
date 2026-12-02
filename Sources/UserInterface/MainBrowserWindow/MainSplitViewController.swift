@@ -111,6 +111,8 @@ class MainSplitViewController: NSViewController, BrowserThemeContextProviding {
     var providedBrowserThemeContext: BrowserThemeContext? { state.themeContext }
 
     private var sidebarMediaController: SidebarMediaController
+    /// Fork: the window's media controller, for the Floating Tabs panel's player.
+    var forkMediaController: SidebarMediaController { sidebarMediaController }
 
     /// A prewarmed tree acquires its real window owner before presentation.
     func useMediaController(_ controller: SidebarMediaController) {
@@ -308,6 +310,11 @@ class MainSplitViewController: NSViewController, BrowserThemeContextProviding {
     }
 
     func toggleSidebar(_ sender: Any?) {
+        // Fork: Floating Tabs has no sidebar column: ⌘S opens the tab panel.
+        if ForkTabManager.isLayoutActive {
+            ForkTabManager.toggle(in: view.window)
+            return
+        }
         // Comfortable has no sidebar column: the shortcut hides the top bar.
         if PhiPreferences.GeneralSettings.loadLayoutMode().isTraditional {
             setTopBarHidden(!isTopBarHidden)
@@ -455,6 +462,7 @@ class MainSplitViewController: NSViewController, BrowserThemeContextProviding {
         }
         loadViewIfNeeded()
         let target = PhiPreferences.GeneralSettings.loadLayoutMode().isTraditional || collapsed
+            || ForkTabManager.isLayoutActive
         guard sideBarSplitViewItem.isCollapsed != target else { return }
         let dockWidth = pendingDockWidth
         if !target { pendingDockWidth = nil }

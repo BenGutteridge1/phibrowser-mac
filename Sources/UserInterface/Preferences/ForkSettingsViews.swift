@@ -167,6 +167,37 @@ struct ForkTopBarScrollingTabsRow: View {
     }
 }
 
+/// Settings → General → Browsing: how the Floating Tabs panel opens and shuts.
+struct ForkFloatingTabsRows: View {
+    @AppStorage(ForkSettings.Key.tabManagerOpensFromEdge) private var opensFromEdge = true
+    @AppStorage(ForkSettings.Key.tabManagerClosesOnChoice) private var closesOnChoice = true
+    @AppStorage(ForkSettings.Key.tabManagerTransparent) private var transparent = true
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForkToggleRow(
+                title: NSLocalizedString("settings.general.fork.tabManagerOpensFromEdge.title", value: "Floating Tabs: open from the window's edge",
+                    comment: "General settings - toggle: in the Floating Tabs layout, moving the pointer to the window's sidebar edge opens the tab panel"),
+                description: NSLocalizedString("settings.general.fork.tabManagerOpensFromEdge.description", value: "Moving the pointer to the window's edge opens the tab panel, where the sidebar would slide in. ⌘S always opens and closes it.",
+                    comment: "General settings - description under the Floating Tabs edge toggle"),
+                isOn: $opensFromEdge)
+            Divider()
+            ForkToggleRow(
+                title: NSLocalizedString("settings.general.fork.tabManagerClosesOnChoice.title", value: "Floating Tabs: close after choosing a tab",
+                    comment: "General settings - toggle: in the Floating Tabs layout, choosing a tab closes the tab panel"),
+                description: nil,
+                isOn: $closesOnChoice)
+            Divider()
+            ForkToggleRow(
+                title: NSLocalizedString("settings.general.fork.tabManagerTransparent.title", value: "Floating Tabs: see-through panel",
+                    comment: "General settings - toggle: the Floating Tabs panel is see-through by the Space theme's transparency"),
+                description: NSLocalizedString("settings.general.fork.tabManagerTransparent.description", value: "The tab panel takes the Space theme's transparency, as the sidebar revealed on hover does. Off, it is opaque.",
+                    comment: "General settings - description under the Floating Tabs see-through toggle"),
+                isOn: $transparent)
+        }
+    }
+}
+
 /// One labelled switch, in the style of the settings panes' toggle rows.
 struct ForkToggleRow: View {
     let title: String

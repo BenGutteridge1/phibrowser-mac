@@ -239,6 +239,7 @@ import PostHog
         PictureInPictureActivationHandOff.shared.install()
         ForkPictureInPictureReturn.install()
         ForkTabNumbers.shared.install()
+        ForkTabManager.install()
         NotificationCenter.default.addObserver(self,
                                                selector: #selector(refreshSpacesMenuVisibility),
                                                name: .activeBrowserWindowDidChange,

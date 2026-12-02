@@ -35,6 +35,10 @@ All on the `phi-plus` branch, on top of Phi 2.19.0:
 - Hold ⌘ to see each tab's ⌘-number in place of its icon, open folders included; a hidden top bar
   slides in meanwhile (Settings → Spaces)
 - The mail card goes back to the inbox a minute after it hides with a message open
+- Floating Tabs layout: no sidebar; ⌘S (or the window's edge) opens a tab panel where the floating address
+  bar appears, with the top bar's row, tab search with folder and group scopes, and resizable columns for
+  folders, tabs and each tab group (drag to group, ungroup, bookmark and reorder), a mini player, and a
+  see-through or opaque surface (Settings → General)
 - Top bar tabs can scroll sideways once they shrink to a set width (trackpad or mouse wheel), widening while
   scrolled, with edge fades and a position track (Settings → General)
 - The last session restores after a crash or a forced quit

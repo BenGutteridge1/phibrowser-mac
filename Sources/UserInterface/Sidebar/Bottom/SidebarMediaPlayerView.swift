@@ -317,6 +317,19 @@ struct SidebarMediaPlayerView: View {
     /// north-east. The player keeps that room beside and above its card.
     static let topBarStackPeek: CGFloat = 5
     static let topBarStackRaise: CGFloat = 3
+    /// The Floating Tabs panel's card: the theme's own surface, solid, lifted
+    /// a step towards white in dark themes and to near white in light ones.
+    private var panelCardFill: Color {
+        let base = ThemedColor.windowOverlayBackground.resolve(theme: theme, appearance: appearance)
+            .withAlphaComponent(1)
+        let lifted = base.blended(withFraction: appearance.isDark ? 0.1 : 0.55, of: .white) ?? base
+        return Color(nsColor: lifted)
+    }
+
+    /// The Floating Tabs panel's stack: the top bar's, a touch deeper for
+    /// the taller card.
+    static let panelStackPeek: CGFloat = 6
+    static let panelStackRaise: CGFloat = 4
 
     /// The Comfortable top bar's player: the compact transport row alone, at
     /// the bar's size. It never expands. Other media playing stacks a card
@@ -449,7 +462,7 @@ struct SidebarMediaPlayerView: View {
                 .frame(maxWidth: .infinity)
                 .frame(maxHeight: .infinity)
                 .background {
-                    if controller.backgroundSourceCount > 1 {
+                    if controller.backgroundSourceCount > 1, surface.kind != .panel {
                         RoundedRectangle(cornerRadius: 9).fill(.regularMaterial)
                             .overlay(RoundedRectangle(cornerRadius: 9).stroke(secondary.opacity(0.3)))
                             .padding(.horizontal, 4).offset(y: -4)
@@ -458,11 +471,43 @@ struct SidebarMediaPlayerView: View {
                         .accessibilityHidden(true)
                         .accessibilityIdentifier("sidebarMedia.stack")
                     }
-                    RoundedRectangle(cornerRadius: 9).fill(.regularMaterial)
+                    if surface.kind == .panel {
+                        // Fork: a solid card a step lifted from the panel, so
+                        // it reads as its own little window over the panel,
+                        // see-through or not.
+                        RoundedRectangle(cornerRadius: 9).fill(panelCardFill)
+                    } else {
+                        RoundedRectangle(cornerRadius: 9).fill(.regularMaterial)
+                    }
                 }
                 .overlay(RoundedRectangle(cornerRadius: 9)
                     .stroke(ThemedColor.border.swiftUIColor(theme: theme,
                                                             appearance: appearance)))
+                // Fork: the Floating Tabs panel stacks other media the top
+                // bar's way, a card pulled up and to the right, expanded or not.
+                .background {
+                    if surface.kind == .panel, controller.backgroundSourceCount > 1 {
+                        RoundedRectangle(cornerRadius: 9).fill(panelCardFill)
+                            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(secondary.opacity(0.3)))
+                            .mask {
+                                Rectangle()
+                                    .overlay(RoundedRectangle(cornerRadius: 9)
+                                        .offset(x: -Self.panelStackPeek, y: Self.panelStackRaise)
+                                        .blendMode(.destinationOut))
+                                    .compositingGroup()
+                            }
+                            .offset(x: Self.panelStackPeek, y: -Self.panelStackRaise)
+                            .opacity(0.65)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                            .accessibilityIdentifier("sidebarMedia.stack")
+                            .transition(.opacity)
+                    }
+                }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2),
+                           value: controller.backgroundSourceCount > 1)
+                .padding(.trailing, surface.kind == .panel ? Self.panelStackPeek : 0)
+                .padding(.top, surface.kind == .panel ? Self.panelStackRaise : 0)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("sidebarMedia.card")
                 .allowsHitTesting(controller.activeSurface == surface)

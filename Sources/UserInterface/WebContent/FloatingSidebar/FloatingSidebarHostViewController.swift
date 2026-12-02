@@ -897,6 +897,12 @@ final class FloatingSidebarHostViewController: NSViewController {
     func setupFloatingSidebarTrigger() {
         floatingSidebarTriggerView.onMouseEntered = { [weak self] event in
             guard let self else { return }
+            // Fork: Floating Tabs has no sidebar to reveal; the edge opens the
+            // tab panel instead, if set.
+            if ForkTabManager.isLayoutActive {
+                ForkTabManager.openFromEdge(in: view.window)
+                return
+            }
             isPointerInsideFloatingSidebarTrigger = true
             pointerTouchedFloatingSidebar = true
             showFloatingSidebar()
@@ -923,7 +929,7 @@ final class FloatingSidebarHostViewController: NSViewController {
     /// edge, level with the strip, still reveals the panel, as a slower
     /// pointer crossing the strip on its way out does.
     func pointerLeftWindow(at location: NSPoint) {
-        guard !isShownOrShowing, !floatingSidebarTriggerView.isHidden else { return }
+        guard !isShownOrShowing, !floatingSidebarTriggerView.isHidden, !ForkTabManager.isLayoutActive else { return }
         let strip = floatingSidebarTriggerView.convert(floatingSidebarTriggerView.bounds, to: nil)
         guard Self.isPastFloatingSidebarEdge(location, strip: strip, sidebarOnRight: sidebarOnRight) else { return }
         pointerTouchedFloatingSidebar = true
@@ -1285,7 +1291,7 @@ final class FloatingSidebarHostViewController: NSViewController {
     }
 
     func showFloatingSidebar() {
-        guard shouldEnableFloatingSidebar() else { return }
+        guard shouldEnableFloatingSidebar(), !ForkTabManager.isLayoutActive else { return }
         flushPendingFloatingSidebarWidthSync()
         ensureFloatingSidebarIfNeeded()
         ensureFloatingSidebarOcclusionObserver()
