@@ -391,8 +391,6 @@ final class ForkTabCardsPresenter: NSObject {
             layoutPanes()
             if animated { slideIn(searchPane, delay: 0) }
             search.focus()
-            // Searching keeps the panes up until it ends.
-            if reason == .hover { reason = .pinned; stopHoverTracking() }
         } else {
             search.reset()
             if search.textField.currentEditor() != nil { host.window?.makeFirstResponder(nil) }
@@ -688,8 +686,11 @@ final class ForkTabCardsPresenter: NSObject {
         let point = host.convert(window.mouseLocationOutsideOfEventStream, from: nil)
         let inside = point.x <= Self.edgeInset + 4
             || panes.contains { !$0.isHidden && $0.frame.insetBy(dx: -14, dy: -14).contains(point) }
-        let busy = NSEvent.pressedMouseButtons != 0 || isMenuTracking
-            || search.textField.currentEditor() != nil
+        // A search in use (something typed, or a group picked) keeps the
+        // panes up; an empty one doesn't, so hover-opened panes still slip away.
+        let searchInUse = isSearching
+            && (!search.query.trimmingCharacters(in: .whitespaces).isEmpty || search.scope != nil)
+        let busy = NSEvent.pressedMouseButtons != 0 || isMenuTracking || searchInUse
         if inside || busy {
             pointerOutsideSince = nil
             return
