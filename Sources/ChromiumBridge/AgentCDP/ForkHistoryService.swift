@@ -15,6 +15,9 @@ struct ForkHistoryEntry: Identifiable, Equatable {
     let timeOfDay: String
     /// The letter Chromium draws when a page has no favicon.
     let fallbackLetter: String
+    /// Every visit this row stands for, by URL (Chromium merges repeat
+    /// visits to a page): what removing the row deletes.
+    var visits: [String: [Double]] = [:]
 
     var id: String { "\(url)|\(time.timeIntervalSince1970)" }
 }
@@ -147,7 +150,8 @@ final class ForkHistoryService {
         (async()=>{const h=window.__phiHistoryHandler||(window.__phiHistoryHandler=\
         (await import('chrome://history/history.js')).BrowserProxyImpl.getInstance().handler);\
         const r=await \(call);\
-        return {rows:r.results.value.map(e=>[e.url,e.title,e.domain,e.time,e.dateTimeOfDay,e.fallbackFaviconText]),\
+        return {rows:r.results.value.map(e=>[e.url,e.title,e.domain,e.time,e.dateTimeOfDay,e.fallbackFaviconText,\
+        e.allTimestamps instanceof Map?[...e.allTimestamps]:Object.entries(e.allTimestamps||{})]),\
         finished:!!(r.results.info&&r.results.info.finished)};})()
         """
         let reply = try await session.command("Runtime.evaluate", params: [
@@ -161,7 +165,7 @@ final class ForkHistoryService {
         let finished = value["finished"] as? Bool ?? true
         let cutoff = since ?? .distantPast
         let entries: [ForkHistoryEntry] = rows.compactMap { row -> ForkHistoryEntry? in
-            guard row.count >= 6, let url = row[0] as? String,
+            guard row.count >= 7, let url = row[0] as? String,
                   let millis = (row[3] as? NSNumber)?.doubleValue else { return nil }
             let time = Date(timeIntervalSince1970: millis / 1000)
             guard time >= cutoff else { return nil }
@@ -172,10 +176,54 @@ final class ForkHistoryService {
                 domain: (row[2] as? String) ?? "",
                 time: time,
                 timeOfDay: (row[4] as? String) ?? "",
-                fallbackLetter: (row[5] as? String) ?? ""
+                fallbackLetter: (row[5] as? String) ?? "",
+                visits: Self.visits(from: row[6])
             )
         }
         return (entries, finished)
+    }
+
+    private static func visits(from value: Any) -> [String: [Double]] {
+        var visits: [String: [Double]] = [:]
+        for pair in value as? [[Any]] ?? [] {
+            guard pair.count == 2, let url = pair[0] as? String,
+                  let times = pair[1] as? [NSNumber] else { continue }
+            visits[url, default: []] += times.map(\.doubleValue)
+        }
+        return visits
+    }
+
+    /// Deletes every visit `entries` stand for, as the history page's own
+    /// "Remove from history" does. Returns whether Chromium took it.
+    func remove(_ entries: [ForkHistoryEntry]) async -> Bool {
+        let items = entries.flatMap { entry in
+            (entry.visits.isEmpty ? [entry.url: [entry.time.timeIntervalSince1970 * 1000]] : entry.visits)
+                .map { ["url": $0.key, "timestamps": $0.value] as [String: Any] }
+        }
+        guard !items.isEmpty,
+              let data = try? JSONSerialization.data(withJSONObject: items),
+              let list = String(data: data, encoding: .utf8) else { return false }
+        return await serialized { [weak self] in
+            guard let self, let session = await self.openSessionIfNeeded() else { return false }
+            let script = """
+            (async()=>{const h=window.__phiHistoryHandler||(window.__phiHistoryHandler=\
+            (await import('chrome://history/history.js')).BrowserProxyImpl.getInstance().handler);\
+            await h.removeVisits(\(list));return true;})()
+            """
+            do {
+                let reply = try await session.command("Runtime.evaluate", params: [
+                    "expression": script, "awaitPromise": true, "returnByValue": true
+                ], timeout: 10)
+                if let exception = reply["exceptionDetails"] {
+                    AppLogWarn("[ForkHistory] remove failed: \(exception)")
+                    return false
+                }
+                return true
+            } catch {
+                AppLogWarn("[ForkHistory] remove failed: \(error)")
+                return false
+            }
+        }
     }
 
     private func openSessionIfNeeded() async -> AppDevToolsPageSession? {

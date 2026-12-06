@@ -48368,6 +48368,102 @@
         }
       }
     },
+    "history.floatingPanel.menu.addBookmark" : {
+      "comment" : "Floating history panel - row menu item that bookmarks the page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add to Bookmarks"
+          }
+        }
+      }
+    },
+    "history.floatingPanel.menu.copyLink" : {
+      "comment" : "Floating history panel - row menu item that copies the page's address",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Copy Link"
+          }
+        }
+      }
+    },
+    "history.floatingPanel.menu.moreFromSite" : {
+      "comment" : "Floating history panel - row menu item that searches history for the page's site",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "More from This Site"
+          }
+        }
+      }
+    },
+    "history.floatingPanel.menu.open" : {
+      "comment" : "Floating history panel - row menu item that opens the page in the current tab",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open"
+          }
+        }
+      }
+    },
+    "history.floatingPanel.menu.openInBackgroundTab" : {
+      "comment" : "Floating history panel - row menu item that opens the page in a new tab behind the current one",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open in Background Tab"
+          }
+        }
+      }
+    },
+    "history.floatingPanel.menu.openInNewTab" : {
+      "comment" : "Floating history panel - row menu item that opens the page in a new tab in front",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open in New Tab"
+          }
+        }
+      }
+    },
+    "history.floatingPanel.menu.remove" : {
+      "comment" : "Floating history panel - row menu item that deletes the visits in this row from history",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remove from History"
+          }
+        }
+      }
+    },
+    "history.floatingPanel.menu.removeBookmark" : {
+      "comment" : "Floating history panel - row menu item that deletes the bookmark for the page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remove Bookmark"
+          }
+        }
+      }
+    },
     "history.floatingPanel.range.today" : {
       "comment" : "Floating history panel - filter chip that shows only today's visits",
       "extractionState" : "extracted_with_value",

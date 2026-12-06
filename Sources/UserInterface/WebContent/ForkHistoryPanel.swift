@@ -124,15 +124,25 @@ final class ForkHistoryPanelModel: ObservableObject {
     let onOpen: (ForkHistoryEntry, ForkHistoryOpenMode) -> Void
     let onShowFullHistory: () -> Void
     let onClose: () -> Void
+    /// The window's bookmarks, for the row menu's bookmark item.
+    let isBookmarked: (ForkHistoryEntry) -> Bool
+    let toggleBookmark: (ForkHistoryEntry) -> Void
+    /// Rows removed while the panel is open, kept out of any results that
+    /// were already on their way.
+    private var removedIds: Set<String> = []
 
     init(service: ForkHistoryService,
          onOpen: @escaping (ForkHistoryEntry, ForkHistoryOpenMode) -> Void,
          onShowFullHistory: @escaping () -> Void,
-         onClose: @escaping () -> Void) {
+         onClose: @escaping () -> Void,
+         isBookmarked: @escaping (ForkHistoryEntry) -> Bool,
+         toggleBookmark: @escaping (ForkHistoryEntry) -> Void) {
         self.service = service
         self.onOpen = onOpen
         self.onShowFullHistory = onShowFullHistory
         self.onClose = onClose
+        self.isBookmarked = isBookmarked
+        self.toggleBookmark = toggleBookmark
         // Paint the last opening view at once; `onAppear` refreshes it.
         if let cached = service.lastOpeningResults { apply(cached) }
     }
@@ -239,6 +249,7 @@ final class ForkHistoryPanelModel: ObservableObject {
     /// `provisional` rows (filtered from earlier results while a search is
     /// on its way) don't replace the loaded list the next page builds on.
     private func apply(_ results: [ForkHistoryEntry], provisional: Bool = false) {
+        let results = removedIds.isEmpty ? results : results.filter { !removedIds.contains($0.id) }
         if !provisional { entries = results }
         let calendar = Calendar.current
         let formatter = Self.dayFormatter
@@ -270,6 +281,36 @@ final class ForkHistoryPanelModel: ObservableObject {
         hasLoaded = true
         if let selectedId, !results.contains(where: { $0.id == selectedId }) {
             self.selectedId = nil
+        }
+    }
+
+    // MARK: Row menu
+
+    func copyLink(_ entry: ForkHistoryEntry) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(entry.url, forType: .string)
+    }
+
+    /// Searches for the row's site, across all history.
+    func showMore(from entry: ForkHistoryEntry) {
+        let site = entry.domain.isEmpty ? (URL(string: entry.url)?.host ?? "") : entry.domain
+        guard !site.isEmpty else { return }
+        range = nil
+        searchText = site
+    }
+
+    /// Takes the row out at once; Chromium deletes its visits behind it.
+    func remove(_ entry: ForkHistoryEntry) {
+        removedIds.insert(entry.id)
+        cache.removeAll()
+        service.lastOpeningResults?.removeAll { $0.id == entry.id }
+        apply(entries)
+        Task { [weak self, service] in
+            guard await !service.remove([entry]) else { return }
+            // Chromium refused (history deletion may be turned off): show it again.
+            self?.removedIds.remove(entry.id)
+            self?.reload(debounced: false)
         }
     }
 
@@ -453,6 +494,12 @@ struct ForkHistoryPanelView: View {
                 model.selectedId = entry.id
                 model.onOpen(entry, ForkHistoryOpenMode.current.resolved())
             },
+            openIn: { entry, mode in model.onOpen(entry, mode) },
+            copyLink: { model.copyLink($0) },
+            isBookmarked: { model.isBookmarked($0) },
+            toggleBookmark: { model.toggleBookmark($0) },
+            showMore: { model.showMore(from: $0) },
+            remove: { model.remove($0) },
             cachedFavicon: { model.favicon(for: $0) },
             loadFavicon: { model.loadFavicon(for: $0, completion: $1) })
     }
@@ -474,6 +521,12 @@ struct ForkHistoryPanelView: View {
 private struct ForkHistoryRow: View, Equatable {
     struct Actions {
         let open: (ForkHistoryEntry) -> Void
+        let openIn: (ForkHistoryEntry, ForkHistoryOpenMode) -> Void
+        let copyLink: (ForkHistoryEntry) -> Void
+        let isBookmarked: (ForkHistoryEntry) -> Bool
+        let toggleBookmark: (ForkHistoryEntry) -> Void
+        let showMore: (ForkHistoryEntry) -> Void
+        let remove: (ForkHistoryEntry) -> Void
         let cachedFavicon: (ForkHistoryEntry) -> NSImage?
         let loadFavicon: (ForkHistoryEntry, @escaping (NSImage?) -> Void) -> Void
     }
@@ -530,10 +583,55 @@ private struct ForkHistoryRow: View, Equatable {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .help(entry.url)
+        .contextMenu { menu }
         .onAppear {
             favicon = actions.cachedFavicon(entry)
             guard favicon == nil else { return }
             actions.loadFavicon(entry) { favicon = $0 }
+        }
+    }
+}
+
+private extension ForkHistoryRow {
+    /// The usual history-viewer actions for one row.
+    @ViewBuilder var menu: some View {
+        Button(NSLocalizedString("history.floatingPanel.menu.open", value: "Open",
+            comment: "Floating history panel - row menu item that opens the page in the current tab")) {
+            actions.openIn(entry, .current)
+        }
+        Button(NSLocalizedString("history.floatingPanel.menu.openInNewTab", value: "Open in New Tab",
+            comment: "Floating history panel - row menu item that opens the page in a new tab in front")) {
+            actions.openIn(entry, .newForegroundTab)
+        }
+        Button(NSLocalizedString("history.floatingPanel.menu.openInBackgroundTab", value: "Open in Background Tab",
+            comment: "Floating history panel - row menu item that opens the page in a new tab behind the current one")) {
+            actions.openIn(entry, .newBackgroundTab)
+        }
+        Divider()
+        Button(NSLocalizedString("history.floatingPanel.menu.copyLink", value: "Copy Link",
+            comment: "Floating history panel - row menu item that copies the page's address")) {
+            actions.copyLink(entry)
+        }
+        if actions.isBookmarked(entry) {
+            Button(NSLocalizedString("history.floatingPanel.menu.removeBookmark", value: "Remove Bookmark",
+                comment: "Floating history panel - row menu item that deletes the bookmark for the page")) {
+                actions.toggleBookmark(entry)
+            }
+        } else {
+            Button(NSLocalizedString("history.floatingPanel.menu.addBookmark", value: "Add to Bookmarks",
+                comment: "Floating history panel - row menu item that bookmarks the page")) {
+                actions.toggleBookmark(entry)
+            }
+        }
+        Divider()
+        Button(NSLocalizedString("history.floatingPanel.menu.moreFromSite", value: "More from This Site",
+            comment: "Floating history panel - row menu item that searches history for the page's site")) {
+            actions.showMore(entry)
+        }
+        Divider()
+        Button(NSLocalizedString("history.floatingPanel.menu.remove", value: "Remove from History",
+            comment: "Floating history panel - row menu item that deletes the visits in this row from history")) {
+            actions.remove(entry)
         }
     }
 }
@@ -615,7 +713,9 @@ final class ForkHistoryPanelController: NSObject {
             service: service,
             onOpen: { [weak self] entry, mode in self?.open(entry.url, mode: mode) },
             onShowFullHistory: { [weak self] in self?.open("chrome://history/", mode: .current.resolved(newTabByDefault: true)) },
-            onClose: { [weak self] in self?.close() }
+            onClose: { [weak self] in self?.close() },
+            isBookmarked: { [weak self] entry in self?.bookmarks?.findBookmark(byURL: entry.url) != nil },
+            toggleBookmark: { [weak self] entry in self?.toggleBookmark(entry) }
         )
 
         panel.isOpaque = false
@@ -738,6 +838,20 @@ final class ForkHistoryPanelController: NSObject {
                               width: size.width, height: size.height), display: true)
         container.frame = NSRect(origin: .zero, size: size)
         if !isClosing { hosting.frame = container.bounds }
+    }
+
+    private var bookmarks: BookmarkManager? {
+        guard let parent else { return nil }
+        return SpaceSessionControllersManager.shared.findControllerWith(window: parent)?.browserState.bookmarkManager
+    }
+
+    private func toggleBookmark(_ entry: ForkHistoryEntry) {
+        guard let bookmarks else { return }
+        if let existing = bookmarks.findBookmark(byURL: entry.url) {
+            bookmarks.removeBookmark(existing)
+        } else {
+            bookmarks.addBookmark(title: entry.title, url: entry.url)
+        }
     }
 
     private func open(_ url: String, mode: ForkHistoryOpenMode) {
