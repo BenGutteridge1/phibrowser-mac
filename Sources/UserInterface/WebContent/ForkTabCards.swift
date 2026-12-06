@@ -512,9 +512,11 @@ final class ForkTabCardsPresenter: NSObject {
         // A folder: beside its button, over the tabs.
         if let button = openFolderButton, button.window != nil {
             let anchor = host.convert(button.bounds, from: button)
-            let rowHeight = max(24, min(30, 30 - (CGFloat(folderRowCount) - 6) * 0.6)) + 2
-            let wanted = ForkTabManagerColumnView.topPadding + CGFloat(max(1, folderRowCount)) * rowHeight + 16
-            let popupHeight = min(max(70, wanted), available - 10)
+            // The rows, with as much space under them as over them.
+            let rowHeight = (folderColumn?.rowHeight ?? 30) + 2
+            let padding = ForkTabManagerColumnView.topPadding
+            let wanted = padding * 2 + CGFloat(max(1, folderRowCount)) * rowHeight - 2
+            let popupHeight = min(wanted, available - 10)
             var y = anchor.minY - 6
             y = min(max(top, y), top + available - popupHeight)
             folderPane.frame = NSRect(x: tabsX, y: y, width: 230, height: popupHeight)

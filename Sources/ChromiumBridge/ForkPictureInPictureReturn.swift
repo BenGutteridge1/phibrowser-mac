@@ -5,16 +5,17 @@
 
 import AppKit
 
-/// Fork: picture-in-picture's back-to-tab button, pressed while you are
-/// working in another app, puts the video back in its tab without bringing
-/// Phi+ forward.
+/// Fork: picture-in-picture's buttons, pressed while you are working in
+/// another app. Back to tab brings Phi+ forward on the video's tab. Closing
+/// the window (its minimise) leaves the video playing in its tab and gives
+/// the front back to the app you were in.
 ///
 /// A click on a picture-in-picture window makes it key and activates Phi+
-/// (`PictureInPictureActivationHandOff`), and back-to-tab then has Chromium
-/// ask for the tab's window (`SpaceManager.presentHostedWindow`). When Phi+
-/// is in front only through that click, the window's Space and tab still
-/// follow the video, but the window stays where it is and the app you were
-/// in gets the front back.
+/// (`PictureInPictureActivationHandOff`). Back to tab then has Chromium ask
+/// for the tab's window (`SpaceManager.presentHostedWindow`), which comes
+/// forward as usual. A close asks for nothing, so without this Phi+ would be
+/// left in front: shortly after the click, if the window has gone and no
+/// back to tab came, the previous app is brought back.
 @MainActor
 enum ForkPictureInPictureReturn {
     /// How soon after a click in a picture-in-picture window Chromium's
@@ -30,6 +31,8 @@ enum ForkPictureInPictureReturn {
     private static var frontOnlyThroughPictureInPicture = false
     /// `systemUptime` of the last click in a picture-in-picture window.
     private static var lastPictureInPictureClick: TimeInterval?
+    /// `systemUptime` of the last back to tab, so a close isn't mistaken for one.
+    private static var lastBackToTab: TimeInterval?
 
     static func install() {
         guard observers.isEmpty else { return }
@@ -58,8 +61,9 @@ enum ForkPictureInPictureReturn {
             matching: [.leftMouseDown, .leftMouseUp, .rightMouseDown, .otherMouseDown]
         ) { event in
             MainActor.assumeIsolated {
-                if event.window.map(isPictureInPicture) == true {
+                if let window = event.window, isPictureInPicture(window) {
                     lastPictureInPictureClick = ProcessInfo.processInfo.systemUptime
+                    if event.type == .leftMouseUp { watchForClose(PictureInPictureOnlyDesktop.attachedTo(window)) }
                 } else if event.type != .leftMouseUp {
                     frontOnlyThroughPictureInPicture = false
                 }
@@ -69,8 +73,8 @@ enum ForkPictureInPictureReturn {
     }
 
     /// Whether a request to show a browser window is back-to-tab pressed
-    /// from another app: the window should follow without coming forward.
-    static var isQuietReturn: Bool {
+    /// from another app.
+    static var isBackToTabFromAnotherApp: Bool {
         guard frontOnlyThroughPictureInPicture, NSApp.isActive,
               let click = lastPictureInPictureClick,
               ProcessInfo.processInfo.systemUptime - click < clickWindow,
@@ -78,12 +82,36 @@ enum ForkPictureInPictureReturn {
         return true
     }
 
+    /// Back to tab is bringing Phi+ forward: it stays there.
+    static func noteBackToTab() {
+        lastBackToTab = ProcessInfo.processInfo.systemUptime
+        frontOnlyThroughPictureInPicture = false
+    }
+
+    /// After a click in `window`, looks twice (closing can animate) for the
+    /// window having gone without a back to tab.
+    private static func watchForClose(_ window: NSWindow) {
+        guard frontOnlyThroughPictureInPicture else { return }
+        let click = ProcessInfo.processInfo.systemUptime
+        weak var watched = window
+        for delay in [0.35, 0.9] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                MainActor.assumeIsolated {
+                    guard frontOnlyThroughPictureInPicture, NSApp.isActive,
+                          (lastBackToTab ?? 0) < click,
+                          watched.map({ !$0.isVisible }) ?? true else { return }
+                    returnToPreviousApp(reason: "picture-in-picture closed")
+                }
+            }
+        }
+    }
+
     /// Gives the front back to the app the user was in.
-    static func returnToPreviousApp() {
+    private static func returnToPreviousApp(reason: String) {
         frontOnlyThroughPictureInPicture = false
         lastPictureInPictureClick = nil
         guard let app = previousApp, !app.isTerminated else { return }
-        AppLogInfo("[PiPReturn] back to tab from another app; returning to \(app.bundleIdentifier ?? "app")")
+        AppLogInfo("[PiPReturn] \(reason) from another app; returning to \(app.bundleIdentifier ?? "app")")
         NSApp.yieldActivation(to: app)
         app.activate()
     }

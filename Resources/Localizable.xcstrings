@@ -52,6 +52,102 @@
         }
       }
     },
+    "saveLinkToFolder.allFolders" : {
+      "comment" : "Save Link to Folder picker - heading over every folder in the Space",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All Folders"
+          }
+        }
+      }
+    },
+    "saveLinkToFolder.menuItem" : {
+      "comment" : "Web page right-click menu on a link - opens a picker to save the link as a bookmark in one of the Space's folders",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Save Link to Folder…"
+          }
+        }
+      }
+    },
+    "saveLinkToFolder.newFolder" : {
+      "comment" : "Save Link to Folder picker - makes a folder with the searched name and saves the link in it; %@ is the name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New Folder “%@”"
+          }
+        }
+      }
+    },
+    "saveLinkToFolder.noFolders" : {
+      "comment" : "Save Link to Folder picker - the Space has no folders",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No folders in this Space yet. Type a name to make one."
+          }
+        }
+      }
+    },
+    "saveLinkToFolder.recent" : {
+      "comment" : "Save Link to Folder picker - heading over the folders used lately",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recent"
+          }
+        }
+      }
+    },
+    "saveLinkToFolder.saved" : {
+      "comment" : "Save Link to Folder picker - confirmation; %@ is the folder's name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saved to %@"
+          }
+        }
+      }
+    },
+    "saveLinkToFolder.search" : {
+      "comment" : "Save Link to Folder picker - placeholder of the field that finds a folder by name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Save to folder…"
+          }
+        }
+      }
+    },
+    "saveLinkToFolder.untitledFolder" : {
+      "comment" : "Save Link to Folder picker - name shown for a folder that has none",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Untitled Folder"
+          }
+        }
+      }
+    },
     "settings.general.fork.floatingTabs.inactiveHint" : {
       "comment" : "General settings - hint at the top of the Floating Tabs section while another layout is chosen",
       "extractionState" : "extracted_with_value",

@@ -1532,6 +1532,11 @@ extension AppController {
     /// and the link it was opened on.
     @MainActor
     func invokePageActionFromContextMenu(actionId: String, channelId: String, info: [String: Any]) {
+        // Fork: Phi+'s own row, not a companion app's.
+        if channelId == ForkSaveLinkToFolder.channelId {
+            if actionId == ForkSaveLinkToFolder.actionId { ForkSaveLinkToFolder.present(info: info) }
+            return
+        }
         let url = info["url"] as? String ?? ""
         let isIncognito = (info["isIncognito"] as? NSNumber)?.boolValue ?? false
         guard let action = PageActionRegistry.shared.action(id: actionId, channelId: channelId),

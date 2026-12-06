@@ -381,7 +381,7 @@ final class PageActionRegistry {
             AppLogWarn("[PageActions] right-click rows not pushed: the framework has no hook")
             return
         }
-        let payload: [[String: Any]] = shared.contextMenuEntries.map { entry in
+        var payload: [[String: Any]] = shared.contextMenuEntries.map { entry in
             [
                 "channelId": entry.channelId,
                 "actionId": entry.action.id,
@@ -391,6 +391,8 @@ final class PageActionRegistry {
                 "incognito": NSNumber(value: entry.action.incognito),
             ]
         }
+        // Fork: Phi+'s own "Save Link to Folder…" row (`ForkSaveLinkToFolder`).
+        payload.append(ForkSaveLinkToFolder.contextMenuEntry)
         bridge.setPageActionContextMenu(payload)
         AppLogDebug("[PageActions] pushed \(payload.count) right-click row(s) to Chromium")
     }

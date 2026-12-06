@@ -5776,11 +5776,10 @@ final class SpaceManager: ObservableObject {
             return
         }
         // Fork: picture-in-picture's back-to-tab pressed from another app
-        // switches the window to its tab without bringing Phi+ forward.
-        if activate, MainActor.assumeIsolated({ ForkPictureInPictureReturn.isQuietReturn }) {
-            slot.presentRequestedSession(controller, activate: true, frontsWindow: false)
-            MainActor.assumeIsolated { ForkPictureInPictureReturn.returnToPreviousApp() }
-            return
+        // brings Phi+ forward on the tab (`ForkPictureInPictureReturn`
+        // returns to the other app only when the window is closed instead).
+        if activate, MainActor.assumeIsolated({ ForkPictureInPictureReturn.isBackToTabFromAnotherApp }) {
+            MainActor.assumeIsolated { ForkPictureInPictureReturn.noteBackToTab() }
         }
         slot.presentRequestedSession(controller, activate: activate)
     }
@@ -7874,6 +7873,9 @@ final class SpaceManager: ObservableObject {
     /// changes that don't affect routing.
     func pushOpenLinkSpaceMenuToChromium() {
         guard let bridge = ChromiumLauncher.sharedInstance().bridge else { return }
+        // Fork: the right-click rows go down once Chromium is up, with Phi+'s
+        // own "Save Link to Folder…" among them.
+        PageActionRegistry.pushContextMenuToChromium()
         // When the master Spaces feature is off, push an empty list so the
         // web-content "Open Link In Space" menu is hidden entirely.
         guard PhiPreferences.GeneralSettings.spacesFeatureEnabled.loadValue() else {
@@ -11224,10 +11226,7 @@ final class SpaceWindowSlot: ObservableObject {
     /// Chromium asked for `controller`'s window on screen. Switches to its
     /// Space when it is a background session, then fronts the shell and the
     /// app — what an activating Show() of a real window did.
-    /// `frontsWindow` false (fork): follows the request (Space switch) but
-    /// leaves the shell where it is and the app in the background.
-    func presentRequestedSession(_ controller: SpaceSessionController, activate shouldActivate: Bool = true,
-                                 frontsWindow: Bool = true) {
+    func presentRequestedSession(_ controller: SpaceSessionController, activate shouldActivate: Bool = true) {
         guard windowsBySpaceId[controller.spaceId] === controller else { return }
         if restoredSiblingsAwaitingPresent.contains(controller.spaceId) {
             AppLogInfo("[SpaceWindowSlot] presentRequestedSession(\(controller.spaceId)) dropped: restored sibling not yet surfaced")
@@ -11274,10 +11273,6 @@ final class SpaceWindowSlot: ObservableObject {
         if visibleController !== controller {
             AppLogInfo("[SpaceWindowSlot] presentRequestedSession(\(controller.spaceId)): switching Space on Chromium's request")
             activate(spaceId: controller.spaceId, animated: true)
-        }
-        if !frontsWindow {
-            controller.reassertPresentedToChromium()
-            return
         }
         if let shell {
             if shouldActivate, shell.window.isMiniaturized {

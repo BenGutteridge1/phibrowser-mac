@@ -346,6 +346,7 @@
 		3776773A3801FCD86F0A2D52 /* ForkAutoplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B4056840A15C8C2DBB33499 /* ForkAutoplay.swift */; };
 		9FD857F044371D7F9705FB99 /* ForkFullscreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07042F62990E5FC9B32B374 /* ForkFullscreen.swift */; };
 		6099C59C819354F8B9A88B36 /* ForkTabManagerMiniPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71095616E587D13D8A266544 /* ForkTabManagerMiniPlayer.swift */; };
+		F6684A5093B4526AE903924C /* ForkSaveLinkToFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7714C663FD71E54CB6E32AA9 /* ForkSaveLinkToFolder.swift */; };
 		AC4F42AD7E728BF190CDFA79 /* ForkTabBridgePopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2542A95AF7D8A94BF46CD50 /* ForkTabBridgePopover.swift */; };
 		D47010A6657E91C5C7181F3D /* ForkTabCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9747479B9AEB40B63859DE72 /* ForkTabCards.swift */; };
 		BF9131C5391AD1A8A369226E /* ForkTabCardsGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D0F05F4E8D9D6987D79D505 /* ForkTabCardsGrid.swift */; };
@@ -1262,6 +1263,7 @@
 		2B4056840A15C8C2DBB33499 /* ForkAutoplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkAutoplay.swift; sourceTree = "<group>"; };
 		A07042F62990E5FC9B32B374 /* ForkFullscreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkFullscreen.swift; sourceTree = "<group>"; };
 		71095616E587D13D8A266544 /* ForkTabManagerMiniPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTabManagerMiniPlayer.swift; sourceTree = "<group>"; };
+		7714C663FD71E54CB6E32AA9 /* ForkSaveLinkToFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkSaveLinkToFolder.swift; sourceTree = "<group>"; };
 		A2542A95AF7D8A94BF46CD50 /* ForkTabBridgePopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTabBridgePopover.swift; sourceTree = "<group>"; };
 		9747479B9AEB40B63859DE72 /* ForkTabCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTabCards.swift; sourceTree = "<group>"; };
 		3D0F05F4E8D9D6987D79D505 /* ForkTabCardsGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTabCardsGrid.swift; sourceTree = "<group>"; };
@@ -3417,6 +3419,7 @@
 				2B4056840A15C8C2DBB33499 /* ForkAutoplay.swift */,
 				A07042F62990E5FC9B32B374 /* ForkFullscreen.swift */,
 				71095616E587D13D8A266544 /* ForkTabManagerMiniPlayer.swift */,
+				7714C663FD71E54CB6E32AA9 /* ForkSaveLinkToFolder.swift */,
 				A2542A95AF7D8A94BF46CD50 /* ForkTabBridgePopover.swift */,
 				9747479B9AEB40B63859DE72 /* ForkTabCards.swift */,
 				3D0F05F4E8D9D6987D79D505 /* ForkTabCardsGrid.swift */,
@@ -4061,6 +4064,7 @@
 				3776773A3801FCD86F0A2D52 /* ForkAutoplay.swift in Sources */,
 				9FD857F044371D7F9705FB99 /* ForkFullscreen.swift in Sources */,
 				6099C59C819354F8B9A88B36 /* ForkTabManagerMiniPlayer.swift in Sources */,
+				F6684A5093B4526AE903924C /* ForkSaveLinkToFolder.swift in Sources */,
 				AC4F42AD7E728BF190CDFA79 /* ForkTabBridgePopover.swift in Sources */,
 				D47010A6657E91C5C7181F3D /* ForkTabCards.swift in Sources */,
 				BF9131C5391AD1A8A369226E /* ForkTabCardsGrid.swift in Sources */,
