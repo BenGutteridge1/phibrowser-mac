@@ -1103,6 +1103,14 @@ class WebContentContainerViewController: NSViewController {
 
     /// Filter frequent defaults writes to page geometry changes only.
     private func setupConfigObserver() {
+        // Fork: the window drag notch's setting.
+        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .map { _ in ForkSettings.windowDragNotch }
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateTitlebarAwareArea() }
+            .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .receive(on: DispatchQueue.main)
             .map { [weak self] _ in self?.contentLayout }
@@ -2147,6 +2155,7 @@ class WebContentContainerViewController: NSViewController {
         let layout = contentLayout
         let usesHoverNotch = layout.layoutMode == .performance && layout.edgeToEdgeEnabled
             && !layout.isFullScreen && browserState?.isKioskWindow == false
+            && ForkSettings.windowDragNotch
         windowDragNotch.usesHoverNotch = usesHoverNotch
         currentWebContentController?.usesWindowDragNotch = usesHoverNotch
         titleAwareAreaHeightConstraint?.update(

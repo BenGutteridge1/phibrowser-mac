@@ -198,6 +198,21 @@ struct ForkFloatingTabsRows: View {
     }
 }
 
+/// Settings → General → Browsing: the handle that drops from the window's
+/// top edge to move it, when the page runs edge to edge.
+struct ForkWindowDragNotchRow: View {
+    @AppStorage(ForkSettings.Key.windowDragNotch) private var isEnabled = true
+
+    var body: some View {
+        ForkToggleRow(
+            title: NSLocalizedString("settings.general.fork.windowDragNotch.title", value: "Window drag handle",
+                comment: "General settings - toggle for the handle that drops from the window's top edge to move the window when the page runs edge to edge"),
+            description: NSLocalizedString("settings.general.fork.windowDragNotch.description", value: "When the page runs edge to edge, a handle drops from the window's top edge as the pointer nears it, to drag the window by.",
+                comment: "General settings - description under the window drag handle toggle"),
+            isOn: $isEnabled)
+    }
+}
+
 /// One labelled switch, in the style of the settings panes' toggle rows.
 struct ForkToggleRow: View {
     let title: String
@@ -232,6 +247,7 @@ struct ForkToggleRow: View {
 /// Settings → Spaces: which tabs the tab switcher and ⌘1–⌘8 skip.
 struct ForkTabExclusionSettingsRows: View {
     @AppStorage(ForkSettings.Key.tabSwitcherExcludesPinnedTabs) private var switcherSkipsPinned = true
+    @AppStorage(ForkSettings.Key.tabSwitcherIncludesUnloaded) private var switcherIncludesUnloaded = true
     @AppStorage(ForkSettings.Key.numberShortcutsExcludePinnedTabs) private var numbersSkipPinned = true
     @AppStorage(ForkSettings.Key.tabSelectionExcludesClosedFolders) private var skipsClosedFolders = true
     @AppStorage(ForkSettings.Key.tabNumbersOnCommand) private var numbersOnCommand = true
@@ -244,6 +260,13 @@ struct ForkTabExclusionSettingsRows: View {
                 title: NSLocalizedString("settings.spaces.fork.switcherSkipsPinned.title", value: "Tab Switcher skips pinned tabs",
                     comment: "Spaces settings - toggle that leaves pinned tabs out of the Ctrl-Tab tab switcher"),
                 description: nil, isOn: $switcherSkipsPinned)
+            Divider()
+            ForkToggleRow(
+                title: NSLocalizedString("settings.spaces.fork.switcherIncludesUnloaded.title", value: "Tab Switcher includes unloaded tabs",
+                    comment: "Spaces settings - toggle: the Ctrl-Tab tab switcher also lists the Space's other tabs, unloaded ones included, after the recent ones"),
+                description: NSLocalizedString("settings.spaces.fork.switcherIncludesUnloaded.description", value: "After your recent tabs, Ctrl-Tab lists the Space's other tabs too, including ones that haven't loaded yet.",
+                    comment: "Spaces settings - description under the toggle that includes unloaded tabs in the tab switcher"),
+                isOn: $switcherIncludesUnloaded)
             Divider()
             ForkToggleRow(
                 title: NSLocalizedString("settings.spaces.fork.numbersSkipPinned.title", value: "⌘1–⌘8 skip pinned tabs",

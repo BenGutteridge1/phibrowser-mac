@@ -482,6 +482,24 @@ class OmniBoxViewModel: ObservableObject {
         updateKeywordSearchHint(selectedIndex: state.selectedIndex)
     }
     
+    /// Fork: ⇧Return searches `text` as typed: the "search for what you
+    /// typed" suggestion, or the default search for it. Returns false when
+    /// there is nothing to search, or a site search is running.
+    func searchTypedText(_ text: String) -> Bool {
+        let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty, selectedSearchEngine == nil else { return false }
+        if let search = state.suggestions.first(where: {
+            $0.type == .search && $0.fillIntoEdit.trimmingCharacters(in: .whitespaces)
+                .caseInsensitiveCompare(query) == .orderedSame
+        }) {
+            handleNavigationAction(for: search, commandKeyPressed: false)
+            return true
+        }
+        let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query
+        openURL("https://www.google.com/search?q=\(encoded)")
+        return true
+    }
+
     func handleEnterPressed(commandKeyPressed: Bool = false) {
         if let engine = selectedSearchEngine {
             guard !state.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }

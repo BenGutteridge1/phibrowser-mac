@@ -18,7 +18,7 @@ import Combine
 @MainActor
 final class ForkTabManagerMiniPlayer: NSView {
     /// The sidebar's player width, with room for the stacked card.
-    static let width: CGFloat = 236 + SidebarMediaPlayerView.panelStackPeek
+    static let width: CGFloat = 212 + SidebarMediaPlayerView.panelStackPeek
     /// Clear room between the card and the panel's right and bottom edges.
     static let margin: CGFloat = 8
     private static let cornerRadius: CGFloat = 9

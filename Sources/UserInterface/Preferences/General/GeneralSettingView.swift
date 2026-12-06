@@ -494,6 +494,8 @@ private struct BrowsingSectionView: View {
                     ForkTopBarScrollingTabsRow()
                     Divider()
                     ForkFloatingTabsRows()
+                    Divider()
+                    ForkWindowDragNotchRow()
                 }
             }
         }

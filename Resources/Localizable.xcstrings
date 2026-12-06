@@ -76469,6 +76469,30 @@
         }
       }
     },
+    "settings.general.fork.windowDragNotch.description" : {
+      "comment" : "General settings - description under the window drag handle toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "When the page runs edge to edge, a handle drops from the window's top edge as the pointer nears it, to drag the window by."
+          }
+        }
+      }
+    },
+    "settings.general.fork.windowDragNotch.title" : {
+      "comment" : "General settings - toggle for the handle that drops from the window's top edge to move the window when the page runs edge to edge",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Window drag handle"
+          }
+        }
+      }
+    },
     "settings.general.language.displayLanguageTitle" : {
       "comment" : "General settings - Row title for choosing Phi's native interface language",
       "extractionState" : "extracted_with_value",
@@ -105907,6 +105931,30 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Space switcher position"
+          }
+        }
+      }
+    },
+    "settings.spaces.fork.switcherIncludesUnloaded.description" : {
+      "comment" : "Spaces settings - description under the toggle that includes unloaded tabs in the tab switcher",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "After your recent tabs, Ctrl-Tab lists the Space's other tabs too, including ones that haven't loaded yet."
+          }
+        }
+      }
+    },
+    "settings.spaces.fork.switcherIncludesUnloaded.title" : {
+      "comment" : "Spaces settings - toggle: the Ctrl-Tab tab switcher also lists the Space's other tabs, unloaded ones included, after the recent ones",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tab Switcher includes unloaded tabs"
           }
         }
       }

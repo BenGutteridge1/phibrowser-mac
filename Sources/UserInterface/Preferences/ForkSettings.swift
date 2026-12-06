@@ -125,6 +125,8 @@ enum ForkSettings {
         static let topBarTabsScrollWidth = "fork.topBar.tabsScrollWidth"
         static let tabNumbersCommandKey = "fork.tabs.numbersCommandKey"
         static let commandReveals = "fork.tabs.commandReveals"
+        static let windowDragNotch = "fork.window.dragNotch"
+        static let tabSwitcherIncludesUnloaded = "fork.tabSwitcher.includesUnloaded"
         /// The Floating Tabs layout: Performance with no sidebar, tabs in a
         /// panel over the page (`ForkTabManager`).
         static let floatingTabsLayout = "fork.layout.floatingTabs"
@@ -205,6 +207,12 @@ enum ForkSettings {
     /// Holding ⌘ brings in a hidden top bar, or the Floating Tabs panel.
     /// On by default.
     static var commandReveals: Bool { bool(Key.commandReveals, default: true) }
+    /// The handle that drops from the window's top edge to move it, when the
+    /// page runs edge to edge (Phi 2.19). On by default.
+    static var windowDragNotch: Bool { bool(Key.windowDragNotch, default: true) }
+    /// Ctrl-Tab lists the Space's other tabs too, unloaded ones included,
+    /// after the recently used ones. On by default.
+    static var tabSwitcherIncludesUnloaded: Bool { bool(Key.tabSwitcherIncludesUnloaded, default: true) }
     /// Comfortable top bar: tabs keep their titles and the strip scrolls
     /// sideways, instead of tabs shrinking to their favicons. Off by default.
     static var topBarTabsScroll: Bool { bool(Key.topBarTabsScroll, default: false) }

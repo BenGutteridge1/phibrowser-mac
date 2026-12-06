@@ -125,6 +125,12 @@ protocol OmniBoxTextFieldDelegate: AnyObject {
     func omniBoxTextFieldDidReceiveEnterEvent(_ textField: OmniBoxTextField, commandKeyPressed: Bool) -> Bool
     func omniBoxTextFieldDidReceiveTabEvent(_ textField: OmniBoxTextField) -> Bool
     func omniBoxTextFieldDidReceiveEmptyBackspaceEvent(_ textField: OmniBoxTextField) -> Bool
+    /// Fork: ⇧Return, to search `typedText` as it is.
+    func omniBoxTextFieldDidReceiveLiteralEnterEvent(_ textField: OmniBoxTextField, typedText: String) -> Bool
+}
+
+extension OmniBoxTextFieldDelegate {
+    func omniBoxTextFieldDidReceiveLiteralEnterEvent(_ textField: OmniBoxTextField, typedText: String) -> Bool { false }
 }
 
 class OmniBoxTextField: NSView {
@@ -360,10 +366,14 @@ extension OmniBoxTextField: NSTextFieldDelegate {
         AppLogDebug("[Omnibox] textDidChange: new:\(newText), old:\(originalText), savedSel:\(String(describing: savedSelection))")
 
         var suppressAutoComplete = false
-        if (previousSelection?.length ?? 0) > 0 {
-            suppressAutoComplete = false
-        } else if newText.count < originalText.count || newText == originalText {
+        if newText.count < originalText.count || newText == originalText {
+            // Fork: a deletion, including Delete on the filled-in completion,
+            // keeps the completion away (it used to come straight back,
+            // being taken for typing over a selection), so Return then
+            // searches what was typed.
             suppressAutoComplete = true
+        } else if (previousSelection?.length ?? 0) > 0 {
+            suppressAutoComplete = false
         } else if newText.count > originalText.count {
             suppressAutoComplete = false
         }
@@ -425,6 +435,12 @@ extension OmniBoxTextField: NSTextFieldDelegate {
             return omniBoxDelegate?.omniBoxTextFieldDidReceiveMoveDownEvent(self) ?? false
         } else if commandSelector == #selector(NSTextView.insertNewline(_:)) ||
                     commandSelector == #selector(NSTextView.insertNewlineIgnoringFieldEditor(_:)) {
+            // Fork: ⇧Return searches exactly what was typed, whatever was
+            // filled in after it.
+            if NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.shift),
+               omniBoxDelegate?.omniBoxTextFieldDidReceiveLiteralEnterEvent(self, typedText: originalText) == true {
+                return true
+            }
             let commandKeyPressed = NSEvent.modifierFlags
                 .intersection(.deviceIndependentFlagsMask)
                 .contains(.command)

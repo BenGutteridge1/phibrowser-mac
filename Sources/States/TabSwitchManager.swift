@@ -285,7 +285,7 @@ final class TabSwitchManager {
         guard let state = browserState else { return [] }
         pruneHistory()
         let others = otherSpaceControllers()
-        guard !others.isEmpty else { return forkFiltered(recentTabIDs) }
+        guard !others.isEmpty else { return forkWithUnvisited(forkFiltered(recentTabIDs)) }
 
         // All-Spaces mode: the focused tab stays first, then every Space's
         // recent tabs by when they were last recorded. Each Space keeps
@@ -297,11 +297,36 @@ final class TabSwitchManager {
             entries += manager.recentTabIDs.map { (id: $0, stamp: manager.recencyStamps[$0] ?? 0) }
         }
         let currentID = state.focusingTab?.guid
-        return forkFiltered(Self.mergedCandidates(
+        return forkWithUnvisited(forkFiltered(Self.mergedCandidates(
             currentTabID: recentTabIDs.contains(where: { $0 == currentID }) ? currentID : nil,
             entries: entries,
             limit: TabSwitchMetrics.maxRecentTabs
-        ))
+        )))
+    }
+
+    /// Fork: with the setting on, the Space's other tabs follow the recent
+    /// ones, unloaded and never-visited tabs included, in their order in the
+    /// Space, as many as the screen has room for (5 to 9 cards).
+    private func forkWithUnvisited(_ ids: [Int]) -> [Int] {
+        guard ForkSettings.tabSwitcherIncludesUnloaded, let state = browserState else { return ids }
+        let limit = Self.forkCandidateLimit
+        var result = ids
+        var seen = Set(ids)
+        for tab in state.pinnedTabs + state.normalTabs where result.count < limit {
+            guard tab.guid > 0, seen.insert(tab.guid).inserted,
+                  !BrowserState.isAIChatId(tab.guidInLocalDB),
+                  state.tabs.contains(where: { $0.guid == tab.guid }),
+                  !state.forkTabSwitcherExcludes(tab) else { continue }
+            result.append(tab.guid)
+        }
+        return result
+    }
+
+    /// As many cards as fit across most of the screen, from 5 to 9.
+    private static var forkCandidateLimit: Int {
+        let width = (NSScreen.main?.visibleFrame.width ?? 1440) * 0.85 - TabSwitchMetrics.windowHorizontalInset * 2
+        let fitting = Int(width / (TabSwitchMetrics.cellWidth + TabSwitchMetrics.cellSpacing))
+        return min(9, max(TabSwitchMetrics.maxRecentTabs, fitting))
     }
 
     /// Fork: drops the tabs the user keeps out of the switcher (pinned, in a

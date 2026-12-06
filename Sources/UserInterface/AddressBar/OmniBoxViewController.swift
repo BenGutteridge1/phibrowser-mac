@@ -513,6 +513,10 @@ extension OmniBoxViewController: OmniBoxTextFieldDelegate {
         viewModel.handleEnterPressed(commandKeyPressed: commandKeyPressed)
         return true
     }
+
+    func omniBoxTextFieldDidReceiveLiteralEnterEvent(_ textField: OmniBoxTextField, typedText: String) -> Bool {
+        viewModel.searchTypedText(typedText)
+    }
     
     
     func omniBoxTextFieldDidChange(_ textField: OmniBoxTextField, suppressAutoComplete: Bool) {
