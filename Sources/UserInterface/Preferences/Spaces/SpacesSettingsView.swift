@@ -60,12 +60,26 @@ struct SpacesSettingsView: View {
                 SettingsDetailCard {
                     pinnedTabScopeRow
                 }
-                SettingsDetailCard {
-                    tabSwitcherScopeRow
+                // Fork: the switcher, Tab Switcher and preview settings under headings.
+                GeneralSectionView(title: NSLocalizedString("settings.spaces.fork.spaceSwitcher.sectionTitle", value: "Space Switcher",
+                    comment: "Spaces settings - title of the section for the sidebar's Space switcher")) {
+                    SettingsDetailCard { ForkSpaceSwitcherSettingsRows() }
                 }
-                SettingsDetailCard { ForkSpaceSwitcherSettingsRows() }
-                SettingsDetailCard { ForkTabExclusionSettingsRows() }
-                SettingsDetailCard { ForkPinnedPreviewSettingsRow() }
+                .padding(.top, 8)
+                GeneralSectionView(title: NSLocalizedString("settings.spaces.fork.tabSwitching.sectionTitle", value: "Tab Switcher and ⌘ Shortcuts",
+                    comment: "Spaces settings - title of the section for the Ctrl-Tab switcher and Command-number shortcuts")) {
+                    SettingsDetailCard {
+                        tabSwitcherScopeRow
+                        Divider()
+                        ForkTabExclusionSettingsRows()
+                    }
+                }
+                .padding(.top, 8)
+                GeneralSectionView(title: NSLocalizedString("settings.spaces.fork.pinnedPreviews.sectionTitle", value: "Pinned Tab Previews",
+                    comment: "Spaces settings - title of the section for live hover cards on pinned tabs")) {
+                    SettingsDetailCard { ForkPinnedPreviewSettingsRow() }
+                }
+                .padding(.top, 8)
                 SettingsDetailCard {
                     Button(action: manageSpacesInLibrary) {
                         SettingsDetailRow(NSLocalizedString("settings.spaces.manageInLibrary", value: "Manage Spaces in Library", comment: "Spaces settings - Opens Library with Spaces selected and closes Settings")) {

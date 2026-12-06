@@ -28,12 +28,8 @@ enum ForkTabManagerItem {
     }
 }
 
-/// The panel's columns, left to right: the Space's folders, its ungrouped
-/// tabs, then one column per tab group. Each scrolls on its own and reuses
-/// its rows (`NSTableView`), so hundreds of tabs open and filter at once.
-/// Dividers between columns drag to resize the column on their left; the
-/// widths are kept per Space.
-final class ForkTabManagerColumnsView: NSView {
+/// Namespace for the folder list's kind (the Floating Tabs folder popup).
+enum ForkTabManagerColumnsView {
     enum Kind: Hashable {
         case folders, tabs, group(String)
 
@@ -45,174 +41,7 @@ final class ForkTabManagerColumnsView: NSView {
             }
         }
     }
-
-    struct ColumnModel {
-        let kind: Kind
-        var items: [ForkTabManagerItem]
-        var group: WebContentGroupInfo?
-    }
-
-    static let minColumnWidth: CGFloat = 90
-    static let maxColumnWidth: CGFloat = 1200
-    static let dividerWidth: CGFloat = 9
-    static let defaultWidths: [String: CGFloat] = ["folders": 200, "tabs": 250]
-    static let defaultGroupWidth: CGFloat = 210
-
-    private weak var state: BrowserState?
-    private var columns: [ForkTabManagerColumnView] = []
-    private var dividers: [ForkTabManagerDividerView] = []
-    private var widths: [String: CGFloat] = [:]
-
-    /// The column widths changed (a drag, or columns came or went): the
-    /// panel resizes to fit.
-    var onPreferredSizeChange: (() -> Void)?
-    var onChoose: ((ForkTabManagerItem) -> Void)?
-
-    override var isFlipped: Bool { true }
-
-    init(state: BrowserState) {
-        self.state = state
-        super.init(frame: .zero)
-        wantsLayer = true
-        loadWidths()
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    // MARK: Size
-
-    var preferredWidth: CGFloat {
-        columns.reduce(0) { $0 + width(for: $1.kind) } + CGFloat(max(0, columns.count - 1)) * Self.dividerWidth
-    }
-
-    /// Enough for the longest column, within what the panel allows.
-    var preferredHeight: CGFloat {
-        columns.map(\.contentHeight).max() ?? 0
-    }
-
-    private func width(for kind: Kind) -> CGFloat {
-        widths[kind.key] ?? Self.defaultWidths[kind.key] ?? Self.defaultGroupWidth
-    }
-
-    private var widthsKey: String? {
-        state.map { ForkSettings.Key.tabManagerWidthsPrefix + $0.spaceId }
-    }
-
-    private func loadWidths() {
-        guard let key = widthsKey,
-              let stored = UserDefaults.standard.dictionary(forKey: key) as? [String: Double] else { return }
-        widths = stored.mapValues { CGFloat($0) }
-    }
-
-    private func saveWidths() {
-        guard let key = widthsKey else { return }
-        UserDefaults.standard.set(widths.mapValues { Double($0) }, forKey: key)
-    }
-
-    // MARK: Content
-
-    /// Rebuilds the columns from `models`, keeping each column's view (and
-    /// its scroll position) across updates. Columns that came or went
-    /// animate in or out with the panel's size.
-    func apply(_ models: [ColumnModel], highlighted: String?) {
-        guard let state else { return }
-        var byKind = Dictionary(uniqueKeysWithValues: columns.map { ($0.kind, $0) })
-        var next: [ForkTabManagerColumnView] = []
-        for model in models {
-            let column = byKind.removeValue(forKey: model.kind) ?? {
-                let column = ForkTabManagerColumnView(kind: model.kind, state: state)
-                column.onChoose = { [weak self] item in self?.onChoose?(item) }
-                column.onToggleFolder = { [weak self] _ in self?.onFolderToggled?() }
-                column.onExpandFolder = { [weak self] guid in self?.onExpandFolder?(guid) }
-                addSubview(column)
-                return column
-            }()
-            column.update(items: model.items, group: model.group, highlighted: highlighted)
-            column.setBottomInset(bottomInset)
-            next.append(column)
-        }
-        let changedColumns = next.map(\.kind) != columns.map(\.kind)
-        for gone in byKind.values { gone.removeFromSuperview() }
-        columns = next
-        while dividers.count < max(0, columns.count - 1) {
-            let divider = ForkTabManagerDividerView()
-            divider.onDrag = { [weak self, weak divider] delta, phase in
-                guard let self, let divider else { return }
-                self.dividerDragged(divider, delta: delta, phase: phase)
-            }
-            addSubview(divider)
-            dividers.append(divider)
-        }
-        while dividers.count > max(0, columns.count - 1) {
-            dividers.removeLast().removeFromSuperview()
-        }
-        needsLayout = true
-        if changedColumns { onPreferredSizeChange?() }
-    }
-
-    var onFolderToggled: (() -> Void)?
-    var onExpandFolder: ((String) -> Void)?
-
-    /// Every choosable row in order, left column first: what Return and the
-    /// arrow keys walk.
-    var choosableItems: [ForkTabManagerItem] {
-        columns.flatMap { $0.items.filter(\.isChoosable) }
-    }
-
-    func scrollToItem(id: String) {
-        for column in columns where column.scrollToItem(id: id) { return }
-    }
-
-    /// Room kept below every column's rows (the mini player's), so the last
-    /// rows scroll clear of it.
-    private(set) var bottomInset: CGFloat = 0
-
-    func setBottomInset(_ inset: CGFloat) {
-        guard inset != bottomInset else { return }
-        bottomInset = inset
-        columns.forEach { $0.setBottomInset(inset) }
-    }
-
-    // MARK: Layout
-
-    override func layout() {
-        super.layout()
-        var x: CGFloat = 0
-        for (index, column) in columns.enumerated() {
-            let isLast = index == columns.count - 1
-            let width = isLast ? max(Self.minColumnWidth, bounds.width - x) : width(for: column.kind)
-            column.frame = NSRect(x: x, y: 0, width: width, height: bounds.height)
-            x += width
-            if !isLast {
-                dividers[index].frame = NSRect(x: x, y: 0, width: Self.dividerWidth, height: bounds.height)
-                x += Self.dividerWidth
-            }
-        }
-    }
-
-    // MARK: Resizing
-
-    private var dragStartWidth: CGFloat = 0
-
-    private func dividerDragged(_ divider: ForkTabManagerDividerView, delta: CGFloat, phase: ForkTabManagerDividerView.Phase) {
-        guard let index = dividers.firstIndex(where: { $0 === divider }), index < columns.count else { return }
-        let kind = columns[index].kind
-        switch phase {
-        case .began:
-            dragStartWidth = columns[index].frame.width
-        case .changed:
-            widths[kind.key] = min(Self.maxColumnWidth, max(Self.minColumnWidth, dragStartWidth + delta))
-            onPreferredSizeChange?()
-            needsLayout = true
-        case .ended:
-            saveWidths()
-        }
-    }
 }
-
-// MARK: - Column
 
 /// One column: a group's header (its colour, name, Ungroup and Close), then
 /// its rows in a scroll view that reuses them.
@@ -453,6 +282,19 @@ final class ForkTabManagerColumnView: NSView, NSTableViewDataSource, NSTableView
     }
 
     // MARK: Rows
+
+    /// Right-click on a row: the tab's or bookmark's own menu.
+    func menu(forRow row: Int) -> NSMenu? {
+        guard row >= 0, row < items.count else { return nil }
+        switch items[row] {
+        case .tab(let tab):
+            let menu = NSMenu()
+            tab.makeContextMenu(on: menu)
+            return menu
+        case .bookmark(let bookmark, _), .folder(let bookmark, _, _):
+            return ForkTabManager.bookmarkMenu(for: bookmark)
+        }
+    }
 
     func numberOfRows(in tableView: NSTableView) -> Int { items.count }
 
@@ -745,6 +587,11 @@ final class ForkTabManagerPlainRowView: NSTableRowView {
 final class ForkTabManagerTableView: NSTableView {
     weak var dropOwner: ForkTabManagerColumnView?
 
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let row = self.row(at: convert(event.locationInWindow, from: nil))
+        return dropOwner?.menu(forRow: row)
+    }
+
     override var acceptsFirstResponder: Bool { false }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
@@ -1032,93 +879,4 @@ final class ForkTabManagerRowView: NSTableCellView {
         guard case .tab(let tab) = item else { return }
         state?.closeTab(tab.guid)
     }
-}
-
-// MARK: - Divider
-
-/// The rule between two columns, a little shorter than the columns and
-/// fading at its ends, which drags to resize the column on its left.
-final class ForkTabManagerDividerView: NSView {
-    enum Phase { case began, changed, ended }
-    var onDrag: ((_ delta: CGFloat, _ phase: Phase) -> Void)?
-
-    private let line = CAGradientLayer()
-    private var startX: CGFloat = 0
-    private var isDragging = false { didSet { updateLine() } }
-    private var isHovered = false { didSet { updateLine() } }
-    private var trackingArea: NSTrackingArea?
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        wantsLayer = true
-        layer?.addSublayer(line)
-        themeObservation = subscribe { [weak self] theme, appearance in
-            self?.themedBorder = ThemedColor.border.resolve(theme: theme, appearance: appearance)
-            self?.updateLine()
-        }
-        updateLine()
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override func layout() {
-        super.layout()
-        let inset = bounds.height * 0.07
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        line.frame = NSRect(x: (bounds.width - 1) / 2, y: inset, width: 1, height: max(0, bounds.height - inset * 2))
-        CATransaction.commit()
-    }
-
-    private var themeObservation: AnyObject?
-    private var themedBorder: NSColor?
-
-    private func updateLine() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            let base = (isDragging || isHovered) ? NSColor.controlAccentColor.withAlphaComponent(0.6)
-                : (themedBorder ?? NSColor.separatorColor)
-            line.colors = [NSColor.clear.cgColor, base.cgColor, base.cgColor, NSColor.clear.cgColor]
-            line.locations = [0, 0.18, 0.82, 1]
-        }
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        updateLine()
-    }
-
-    override func resetCursorRects() {
-        addCursorRect(bounds, cursor: .resizeLeftRight)
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let trackingArea { removeTrackingArea(trackingArea) }
-        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
-                                  owner: self, userInfo: nil)
-        addTrackingArea(area)
-        trackingArea = area
-    }
-
-    override func mouseEntered(with event: NSEvent) { isHovered = true }
-    override func mouseExited(with event: NSEvent) { isHovered = false }
-
-    override func mouseDown(with event: NSEvent) {
-        startX = event.locationInWindow.x
-        isDragging = true
-        onDrag?(0, .began)
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        onDrag?(event.locationInWindow.x - startX, .changed)
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        isDragging = false
-        onDrag?(event.locationInWindow.x - startX, .ended)
-    }
-
-    override var mouseDownCanMoveWindow: Bool { false }
 }

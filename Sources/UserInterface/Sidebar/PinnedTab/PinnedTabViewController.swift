@@ -15,8 +15,8 @@ class PinnedTabViewController: NSViewController {
     // spacers, so a corner badge overhanging the first row is not clipped
     // and drops just above or below the grid still land here.
     private lazy var customLayout: PinnedTabLayout = {
-        guard style == .row else { return PinnedTabLayout(topInset: 5, bottomInset: 6) }
-        let layout = PinnedTabLayout(topInset: 0, bottomInset: 0, style: .row)
+        guard style.isLinear else { return PinnedTabLayout(topInset: 5, bottomInset: 6) }
+        let layout = PinnedTabLayout(topInset: 0, bottomInset: 0, style: style)
         layout.rowItemWidth = { [weak self] indexPath in
             guard let self, indexPath.section == Section.tabs.rawValue,
                   case .splitItem(let group)? = self.dataSource.itemIdentifier(for: indexPath) else { return nil }
@@ -67,7 +67,7 @@ class PinnedTabViewController: NSViewController {
                                                               staticIcon: model.icon),
                                      manager: manager)
                 pinnedItem.setContextMenuClickRoutingEnabled(self.contextMenuClickRoutingEnabled)
-                pinnedItem.setUsesTopBarFills(self.style == .row)
+                pinnedItem.setUsesTopBarFills(self.style.isLinear)
                 pinnedItem.itemClicked = { [weak self] model, view in
                     self?.handleExtensionClicked(model, anchor: view)
                 }
@@ -87,7 +87,7 @@ class PinnedTabViewController: NSViewController {
                     browserState: browserState,
                     themeProvider: browserState?.themeContext ?? ThemeManager.shared
                 )
-                tabItem.setUsesTopBarFills(self.style == .row)
+                tabItem.setUsesTopBarFills(self.style.isLinear)
                 tabItem.itemClicked = { [weak self] tab, modifierFlags in
                     guard let tab else { return }
                     self?.handleTabClicked(tab, modifierFlags: modifierFlags)
@@ -108,7 +108,7 @@ class PinnedTabViewController: NSViewController {
                     browserState: browserState,
                     themeProvider: browserState?.themeContext ?? ThemeManager.shared
                 )
-                splitItem.setUsesTopBarFills(self.style == .row)
+                splitItem.setUsesTopBarFills(self.style.isLinear)
                 splitItem.itemClicked = { [weak self] tab in
                     self?.handleSplitCellClicked(group: group, preferredTab: tab)
                 }
@@ -518,7 +518,7 @@ class PinnedTabViewController: NSViewController {
                 guard let self else { return }
                 // The top bar's tiles always hold the pinned extensions; the
                 // sidebar's grid holds them when they don't fit its address bar.
-                if isPlaceholder || !(show || self.style == .row) {
+                if isPlaceholder || !(show || self.style.isLinear) {
                     self.handlePinnedExtensionsUpdate([])
                 } else {
                     self.handlePinnedExtensionsUpdate(extensions)
@@ -651,7 +651,7 @@ class PinnedTabViewController: NSViewController {
     /// placeholder gating (before the per-tab visibility filter).
     private func currentPinnedExtensionsForDisplay() -> [Extension] {
         guard let browserState else { return [] }
-        let show = (browserState.extensionManager.shouldDisplayExtensionsWithinSidebar || style == .row)
+        let show = (browserState.extensionManager.shouldDisplayExtensionsWithinSidebar || style.isLinear)
             && !browserState.isInPlaceholderMode
         return show ? browserState.extensionManager.pinedExtensions : []
     }

@@ -42,6 +42,12 @@ class PinnedTabLayout: NSCollectionViewLayout {
     enum Style {
         case grid
         case row
+        /// Fork: the Floating Tabs card view's vertical bar: the row's run
+        /// stood on end, one tile per row.
+        case column
+
+        /// One line of tiles, along or down (`row`, `column`).
+        var isLinear: Bool { self != .grid }
     }
 
     enum RowMetrics {
@@ -167,7 +173,7 @@ private extension PinnedTabLayout {
     }
 
     private func recalculateLayout(using input: LayoutInput) {
-        if style == .row {
+        if style.isLinear {
             recalculateRowLayout(using: input)
             return
         }
@@ -219,16 +225,20 @@ private extension PinnedTabLayout {
         tabMetrics = .empty
         extensionMetrics = .empty
 
+        // Along the run: x in a row, y down a column.
+        let vertical = style == .column
         var x: CGFloat = 0
         func place(_ section: Section, count: Int) {
             for index in 0..<count {
                 let indexPath = IndexPath(item: index, section: section.rawValue)
-                let width = rowItemWidth?(indexPath) ?? RowMetrics.tileWidth
+                let width = vertical ? RowMetrics.tileWidth : (rowItemWidth?(indexPath) ?? RowMetrics.tileWidth)
                 let attributes = NSCollectionViewLayoutAttributes(forItemWith: indexPath)
-                attributes.frame = NSRect(x: x, y: 0, width: width, height: RowMetrics.tileHeight)
+                attributes.frame = vertical
+                    ? NSRect(x: 0, y: x, width: width, height: RowMetrics.tileHeight)
+                    : NSRect(x: x, y: 0, width: width, height: RowMetrics.tileHeight)
                 cachedAttributes[indexPath] = attributes
                 orderedAttributes.append(attributes)
-                x += width + RowMetrics.spacing
+                x += (vertical ? RowMetrics.tileHeight : width) + RowMetrics.spacing
             }
         }
         place(.extensions, count: input.extensionCount)
@@ -237,7 +247,9 @@ private extension PinnedTabLayout {
         }
         place(.tabs, count: input.tabCount)
         let width = max(0, x - (orderedAttributes.isEmpty ? 0 : RowMetrics.spacing))
-        contentSize = NSSize(width: width, height: orderedAttributes.isEmpty ? 0 : RowMetrics.tileHeight)
+        contentSize = vertical
+            ? NSSize(width: orderedAttributes.isEmpty ? 0 : RowMetrics.tileWidth, height: width)
+            : NSSize(width: width, height: orderedAttributes.isEmpty ? 0 : RowMetrics.tileHeight)
         if abs(width - rowContentWidth) > 0.5 {
             rowContentWidth = width
             let report = onRowContentWidthChange

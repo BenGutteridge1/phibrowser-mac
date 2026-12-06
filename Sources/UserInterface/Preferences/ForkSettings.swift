@@ -130,11 +130,22 @@ enum ForkSettings {
         /// The Floating Tabs layout: Performance with no sidebar, tabs in a
         /// panel over the page (`ForkTabManager`).
         static let floatingTabsLayout = "fork.layout.floatingTabs"
-        static let tabManagerOpensFromEdge = "fork.tabManager.opensFromEdge"
         static let tabManagerClosesOnChoice = "fork.tabManager.closesOnChoice"
         static let tabManagerShowsTidy = "fork.tabManager.showsTidy"
         static let tabManagerShowsClearAll = "fork.tabManager.showsClearAll"
         static let tabManagerTransparent = "fork.tabManager.transparent"
+        static let tabManagerUsesCards = "fork.tabManager.cards"
+        static let tabCardsShowsReader = "fork.tabCards.showsReader"
+        static let tabCardsShowsCopyLink = "fork.tabCards.showsCopyLink"
+        static let tabCardsShowsAutoplay = "fork.tabCards.showsAutoplay"
+        static let tabCardsShowsExtensions = "fork.tabCards.showsExtensions"
+        static let tabCardsShowsBack = "fork.tabCards.showsBack"
+        static let tabCardsShowsForward = "fork.tabCards.showsForward"
+        static let tabCardsShowsReload = "fork.tabCards.showsReload"
+        static let tabCardsShowsSearch = "fork.tabCards.showsSearch"
+        static let tabCardsShowsDownloads = "fork.tabCards.showsDownloads"
+        static let tabPanesAnimation = "fork.tabPanes.animation"
+        static let tabPanesAnimationSpeed = "fork.tabPanes.animationSpeed"
         /// Column widths, per Space: `fork.tabManager.widths.<spaceId>`.
         static let tabManagerWidthsPrefix = "fork.tabManager.widths."
         static let tickTickCardSource = "fork.tickTickCardSource"
@@ -217,8 +228,6 @@ enum ForkSettings {
     /// sideways, instead of tabs shrinking to their favicons. Off by default.
     static var topBarTabsScroll: Bool { bool(Key.topBarTabsScroll, default: false) }
     static var floatingTabsLayout: Bool { bool(Key.floatingTabsLayout, default: false) }
-    /// Floating Tabs: the pointer at the window's sidebar edge opens the panel.
-    static var tabManagerOpensFromEdge: Bool { bool(Key.tabManagerOpensFromEdge, default: true) }
     /// Floating Tabs: choosing a tab closes the panel.
     static var tabManagerClosesOnChoice: Bool { bool(Key.tabManagerClosesOnChoice, default: true) }
     static var tabManagerShowsTidy: Bool { bool(Key.tabManagerShowsTidy, default: true) }
@@ -226,6 +235,27 @@ enum ForkSettings {
     /// Floating Tabs: the panel is see-through by the Space theme's own
     /// transparency, as the sidebar revealed on hover is; off, it is opaque.
     static var tabManagerTransparent: Bool { bool(Key.tabManagerTransparent, default: true) }
+    /// Floating Tabs' tabs as two columns of cards with previews; off, a
+    /// list like the sidebar's.
+    static var tabManagerUsesCards: Bool { bool(Key.tabManagerUsesCards, default: true) }
+    static var tabCardsShowsReader: Bool { bool(Key.tabCardsShowsReader, default: true) }
+    static var tabCardsShowsCopyLink: Bool { bool(Key.tabCardsShowsCopyLink, default: true) }
+    static var tabCardsShowsAutoplay: Bool { bool(Key.tabCardsShowsAutoplay, default: true) }
+    static var tabCardsShowsExtensions: Bool { bool(Key.tabCardsShowsExtensions, default: true) }
+    static var tabCardsShowsBack: Bool { bool(Key.tabCardsShowsBack, default: true) }
+    static var tabCardsShowsForward: Bool { bool(Key.tabCardsShowsForward, default: true) }
+    static var tabCardsShowsReload: Bool { bool(Key.tabCardsShowsReload, default: true) }
+    static var tabCardsShowsSearch: Bool { bool(Key.tabCardsShowsSearch, default: true) }
+    static var tabCardsShowsDownloads: Bool { bool(Key.tabCardsShowsDownloads, default: true) }
+    /// How Floating Tabs' panes come and go (`ForkTabCardsAnimation.Style`).
+    static var tabPanesAnimation: String {
+        UserDefaults.standard.string(forKey: Key.tabPanesAnimation) ?? "spring"
+    }
+    /// Their animations' pace: 0.5 (twice as fast) to 2 (half as fast).
+    static var tabPanesAnimationSpeed: Double {
+        let value = UserDefaults.standard.double(forKey: Key.tabPanesAnimationSpeed)
+        return value == 0 ? 1 : min(2, max(0.5, value))
+    }
     /// The width scrolling top bar tabs shrink to before the strip scrolls.
     static let topBarTabsScrollWidthRange: ClosedRange<Double> = 60...180
     static var topBarTabsScrollWidth: CGFloat {

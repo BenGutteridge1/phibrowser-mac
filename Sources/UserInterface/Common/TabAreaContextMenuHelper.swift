@@ -65,6 +65,12 @@ final class TabAreaContextMenuHelper: NSObject {
 
         appendActiveSpaceItems(to: menu, includesEditTheme: true)
 
+        // Fork: Floating Tabs has no sidebar, so its rail and panes take the
+        // sidebar's button submenus' place.
+        if ForkTabManager.isLayoutActive {
+            MainActor.assumeIsolated { ForkTabManager.appendContextMenuItems(to: menu) }
+            return
+        }
         menu.addItem(.separator())
         // Comfortable's top bar has the sidebar header's buttons and the
         // sidebar's own address bar, so it takes both submenus too.
@@ -94,10 +100,6 @@ final class TabAreaContextMenuHelper: NSObject {
         )
         buttonsItem.submenu = buildButtonsSubmenu()
         menu.addItem(buttonsItem)
-        // Fork: the Floating Tabs panel's own buttons and behaviour.
-        if ForkTabManager.isLayoutActive {
-            MainActor.assumeIsolated { ForkTabManager.appendContextMenuItems(to: menu) }
-        }
     }
 
     /// The Space root row's "…" menu: the tab area menu without its reopen,
@@ -168,7 +170,8 @@ final class TabAreaContextMenuHelper: NSObject {
 
     @MainActor @objc private func newFolder() {
         guard let state = browserState else { return }
-        if isHorizontalLayout {
+        // Fork: Floating Tabs has no sidebar row to name the folder in.
+        if isHorizontalLayout || ForkTabManager.isLayoutActive {
             EditPinnedTabPresenter.presentModal(
                 mode: .newFolder,
                 from: state.windowController?.window

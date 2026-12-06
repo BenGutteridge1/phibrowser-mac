@@ -88,7 +88,7 @@ struct ForkLastTabEmptyStateRow: View {
     }
 }
 
-/// Settings → General → Browsing: Chromium's Esc hint when a page goes fullscreen.
+/// Settings → General → Video: Chromium's Esc hint when a page goes fullscreen.
 struct ForkFullscreenHintRow: View {
     @AppStorage(ForkSettings.Key.hidesFullscreenExitHint) private var hidesHint = true
 
@@ -102,7 +102,7 @@ struct ForkFullscreenHintRow: View {
     }
 }
 
-/// Settings → General → Browsing: the picture-in-picture button over videos.
+/// Settings → General → Video: the picture-in-picture button over videos.
 struct ForkVideoPiPButtonRow: View {
     @AppStorage(ForkSettings.Key.videoPiPButtonEnabled) private var isEnabled = true
 
@@ -116,7 +116,7 @@ struct ForkVideoPiPButtonRow: View {
     }
 }
 
-/// Settings → General → Browsing: the Comfortable top bar slides away while
+/// Settings → General → Top Bar: the Comfortable top bar slides away while
 /// a video plays in the focused tab.
 struct ForkTopBarVideoRow: View {
     @AppStorage(ForkSettings.Key.hidesTopBarDuringVideo) private var isEnabled = false
@@ -125,13 +125,13 @@ struct ForkTopBarVideoRow: View {
         ForkToggleRow(
             title: NSLocalizedString("settings.general.fork.hideTopBarDuringVideo.title", value: "Hide the top bar during videos",
                 comment: "General settings - toggle that hides the Comfortable layout's top bar while a video plays in the current tab"),
-            description: NSLocalizedString("settings.general.fork.hideTopBarDuringVideo.description", value: "In the Comfortable layout, the top bar slides away while a video with sound plays in the current tab, including videos embedded from other sites, and comes back when it stops or you switch tabs. ⌘S brings it back at any time.",
+            description: NSLocalizedString("settings.general.fork.hideTopBarDuringVideo.description", value: "The top bar slides away while a video with sound plays in the current tab, including videos embedded from other sites, and comes back when it stops or you switch tabs. ⌘S brings it back at any time.",
                 comment: "General settings - description under the toggle that hides the top bar while a video plays"),
             isOn: $isEnabled)
     }
 }
 
-/// Settings → General → Browsing: the Comfortable top bar's tabs keep their
+/// Settings → General → Top Bar: the Comfortable top bar's tabs keep their
 /// titles and scroll sideways instead of shrinking.
 struct ForkTopBarScrollingTabsRow: View {
     @AppStorage(ForkSettings.Key.topBarTabsScroll) private var isEnabled = false
@@ -142,7 +142,7 @@ struct ForkTopBarScrollingTabsRow: View {
             ForkToggleRow(
                 title: NSLocalizedString("settings.general.fork.topBarTabsScroll.title", value: "Scroll top bar tabs instead of shrinking them",
                     comment: "General settings - toggle that makes the Comfortable top bar's tabs keep their titles and scroll sideways when they don't fit"),
-                description: NSLocalizedString("settings.general.fork.topBarTabsScroll.descriptionWidth", value: "In the Comfortable layout, once tabs shrink to the width below, swipe sideways or turn the mouse wheel on the top bar to scroll them. They widen to their full width while you scroll and shrink back when you stop. A fade at an edge shows there are tabs past it.",
+                description: NSLocalizedString("settings.general.fork.topBarTabsScroll.descriptionWidth", value: "Once tabs shrink to the width below, swipe sideways or turn the mouse wheel on the top bar to scroll them. They widen to their full width while you scroll and shrink back when you stop. A fade at an edge shows there are tabs past it.",
                     comment: "General settings - description under the toggle that makes top bar tabs scroll instead of shrinking"),
                 isOn: $isEnabled)
             if isEnabled {
@@ -167,38 +167,86 @@ struct ForkTopBarScrollingTabsRow: View {
     }
 }
 
-/// Settings → General → Browsing: how the Floating Tabs panel opens and shuts.
+/// Settings → General → Floating Tabs: how the panes look, open and shut.
 struct ForkFloatingTabsRows: View {
-    @AppStorage(ForkSettings.Key.tabManagerOpensFromEdge) private var opensFromEdge = true
     @AppStorage(ForkSettings.Key.tabManagerClosesOnChoice) private var closesOnChoice = true
     @AppStorage(ForkSettings.Key.tabManagerTransparent) private var transparent = true
+    @AppStorage(ForkSettings.Key.tabManagerUsesCards) private var usesCards = true
+    @AppStorage(ForkSettings.Key.tabPanesAnimation) private var animation = "spring"
+    @AppStorage(ForkSettings.Key.tabPanesAnimationSpeed) private var speed = 1.0
 
     var body: some View {
         VStack(spacing: 0) {
             ForkToggleRow(
-                title: NSLocalizedString("settings.general.fork.tabManagerOpensFromEdge.title", value: "Floating Tabs: open from the window's edge",
-                    comment: "General settings - toggle: in the Floating Tabs layout, moving the pointer to the window's sidebar edge opens the tab panel"),
-                description: NSLocalizedString("settings.general.fork.tabManagerOpensFromEdge.description", value: "Moving the pointer to the window's edge opens the tab panel, where the sidebar would slide in. ⌘S always opens and closes it.",
-                    comment: "General settings - description under the Floating Tabs edge toggle"),
-                isOn: $opensFromEdge)
+                title: NSLocalizedString("settings.general.fork.tabManagerCards.title", value: "Card view",
+                    comment: "General settings - toggle: the Floating Tabs layout shows tabs as cards with previews; off, as a list like the sidebar's"),
+                description: NSLocalizedString("settings.general.fork.tabManagerCards.description", value: "Tabs show as two columns of cards with previews. Off, they show as a list like the sidebar's. The window's left edge reveals the tabs on hover; ⌘S keeps them open.",
+                    comment: "General settings - description under the Floating Tabs card view toggle"),
+                isOn: $usesCards)
             Divider()
             ForkToggleRow(
-                title: NSLocalizedString("settings.general.fork.tabManagerClosesOnChoice.title", value: "Floating Tabs: close after choosing a tab",
+                title: NSLocalizedString("settings.general.fork.tabManagerClosesOnChoice.title", value: "Close after choosing a tab",
                     comment: "General settings - toggle: in the Floating Tabs layout, choosing a tab closes the tab panel"),
                 description: nil,
                 isOn: $closesOnChoice)
             Divider()
             ForkToggleRow(
-                title: NSLocalizedString("settings.general.fork.tabManagerTransparent.title", value: "Floating Tabs: see-through panel",
+                title: NSLocalizedString("settings.general.fork.tabManagerTransparent.title", value: "See-through panes",
                     comment: "General settings - toggle: the Floating Tabs panel is see-through by the Space theme's transparency"),
-                description: NSLocalizedString("settings.general.fork.tabManagerTransparent.description", value: "The tab panel takes the Space theme's transparency, as the sidebar revealed on hover does. Off, it is opaque.",
+                description: NSLocalizedString("settings.general.fork.tabManagerTransparent.description", value: "The tab panes take the Space theme's transparency, as the sidebar revealed on hover does. Off, they are opaque.",
                     comment: "General settings - description under the Floating Tabs see-through toggle"),
                 isOn: $transparent)
+            Divider()
+            ForkRailButtonsRow()
+            Divider()
+            HStack(spacing: 12) {
+                Text(NSLocalizedString("settings.general.fork.tabPanesAnimation.title", value: "Animation",
+                    comment: "General settings - picker for how the Floating Tabs panes come and go"))
+                    .font(.system(size: 13))
+                    .themedForeground(.textPrimary)
+                Spacer()
+                Picker("", selection: $animation) {
+                    Text(NSLocalizedString("settings.general.fork.tabPanesAnimation.spring", value: "Spring",
+                        comment: "Floating Tabs animation option - the panes slide in on a spring")).tag("spring")
+                    Text(NSLocalizedString("settings.general.fork.tabPanesAnimation.slide", value: "Slide",
+                        comment: "Floating Tabs animation option - the panes slide in smoothly, without a spring")).tag("slide")
+                    Text(NSLocalizedString("settings.general.fork.tabPanesAnimation.fade", value: "Fade",
+                        comment: "Floating Tabs animation option - the panes fade in with a slight drift")).tag("fade")
+                    Text(NSLocalizedString("settings.general.fork.tabPanesAnimation.none", value: "None",
+                        comment: "Floating Tabs animation option - the panes appear and disappear at once")).tag("none")
+                }
+                .labelsHidden()
+                .frame(width: 120)
+            }
+            .padding(.vertical, 12)
+            if animation != "none" {
+                Divider()
+                HStack(spacing: 12) {
+                    Text(NSLocalizedString("settings.general.fork.tabPanesAnimationSpeed.title", value: "Animation speed",
+                        comment: "General settings - slider for how fast the Floating Tabs panes animate"))
+                        .font(.system(size: 13))
+                        .themedForeground(.textPrimary)
+                    Spacer()
+                    Text(NSLocalizedString("settings.general.fork.tabPanesAnimationSpeed.slower", value: "Slower",
+                        comment: "Floating Tabs animation speed slider - label at the slow end"))
+                        .font(.system(size: 11))
+                        .themedForeground(.textSecondary)
+                    // Leftwards is slower: the slider runs on the inverse of the pace.
+                    Slider(value: Binding(get: { 1 / speed }, set: { speed = 1 / $0 }), in: 0.5...2)
+                        .controlSize(.mini)
+                        .frame(width: 160)
+                    Text(NSLocalizedString("settings.general.fork.tabPanesAnimationSpeed.faster", value: "Faster",
+                        comment: "Floating Tabs animation speed slider - label at the fast end"))
+                        .font(.system(size: 11))
+                        .themedForeground(.textSecondary)
+                }
+                .padding(.vertical, 12)
+            }
         }
     }
 }
 
-/// Settings → General → Browsing: the handle that drops from the window's
+/// Settings → General → Appearance: the handle that drops from the window's
 /// top edge to move it, when the page runs edge to edge.
 struct ForkWindowDragNotchRow: View {
     @AppStorage(ForkSettings.Key.windowDragNotch) private var isEnabled = true
@@ -210,6 +258,108 @@ struct ForkWindowDragNotchRow: View {
             description: NSLocalizedString("settings.general.fork.windowDragNotch.description", value: "When the page runs edge to edge, a handle drops from the window's top edge as the pointer nears it, to drag the window by.",
                 comment: "General settings - description under the window drag handle toggle"),
             isOn: $isEnabled)
+    }
+}
+
+/// Settings → General: the Comfortable layout's top bar.
+struct ForkTopBarSettingsSection: View {
+    var body: some View {
+        GeneralSectionView(title: NSLocalizedString("settings.general.fork.topBar.sectionTitle", value: "Top Bar (Comfortable layout)",
+            comment: "General settings - title of the section for the Comfortable layout's top bar")) {
+            GeneralContainerView {
+                ForkTopBarScrollingTabsRow()
+                Divider()
+                ForkTopBarVideoRow()
+            }
+        }
+    }
+}
+
+/// Settings → General: the Floating Tabs layout's panes.
+struct ForkFloatingTabsSettingsSection: View {
+    @AppStorage(ForkSettings.Key.floatingTabsLayout) private var floatingTabs = false
+
+    var body: some View {
+        GeneralSectionView(title: ForkTabManager.displayName) {
+            GeneralContainerView {
+                if !floatingTabs {
+                    Text(NSLocalizedString("settings.general.fork.floatingTabs.inactiveHint", value: "Choose Floating Tabs under Layout mode to use these.",
+                        comment: "General settings - hint at the top of the Floating Tabs section while another layout is chosen"))
+                        .font(.system(size: 11))
+                        .themedForeground(.textTertiary)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Divider()
+                }
+                ForkFloatingTabsRows()
+            }
+        }
+    }
+}
+
+/// Settings → General: video playback in pages.
+struct ForkVideoSettingsSection: View {
+    var body: some View {
+        GeneralSectionView(title: NSLocalizedString("settings.general.fork.video.sectionTitle", value: "Video",
+            comment: "General settings - title of the section for video playback options")) {
+            GeneralContainerView {
+                ForkVideoPiPButtonRow()
+                Divider()
+                ForkFullscreenHintRow()
+            }
+        }
+    }
+}
+
+/// Settings → General → Floating Tabs: which buttons the rail shows. The
+/// rail's right-click menu sets the same switches.
+struct ForkRailButtonsRow: View {
+    @AppStorage(ForkSettings.Key.tabCardsShowsBack) private var back = true
+    @AppStorage(ForkSettings.Key.tabCardsShowsForward) private var forward = true
+    @AppStorage(ForkSettings.Key.tabCardsShowsReload) private var reload = true
+    @AppStorage(ForkSettings.Key.tabCardsShowsReader) private var reader = true
+    @AppStorage(ForkSettings.Key.tabCardsShowsCopyLink) private var copyLink = true
+    @AppStorage(ForkSettings.Key.tabCardsShowsAutoplay) private var autoplay = true
+    @AppStorage(ForkSettings.Key.tabCardsShowsExtensions) private var extensions = true
+    @AppStorage(ForkSettings.Key.tabCardsShowsSearch) private var search = true
+    @AppStorage(ForkSettings.Key.tabCardsShowsDownloads) private var downloads = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(NSLocalizedString("settings.general.fork.railButtons.title", value: "Rail buttons",
+                    comment: "General settings - which buttons the Floating Tabs rail shows"))
+                    .font(.system(size: 13))
+                    .themedForeground(.textPrimary)
+                Text(NSLocalizedString("settings.general.fork.railButtons.description", value: "Right-click the rail to change these there too.",
+                    comment: "General settings - description under the Floating Tabs rail buttons"))
+                    .font(.system(size: 11))
+                    .themedForeground(.textSecondary)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 4), alignment: .leading, spacing: 8) {
+                check(NSLocalizedString("settings.general.fork.railButtons.back", value: "Back", comment: "Floating Tabs rail button"), $back)
+                check(NSLocalizedString("settings.general.fork.railButtons.forward", value: "Forward", comment: "Floating Tabs rail button"), $forward)
+                check(NSLocalizedString("settings.general.fork.railButtons.reload", value: "Reload", comment: "Floating Tabs rail button"), $reload)
+                check(NSLocalizedString("settings.general.fork.railButtons.search", value: "Search", comment: "Floating Tabs rail button"), $search)
+                check(NSLocalizedString("settings.general.fork.railButtons.reader", value: "Reader", comment: "Floating Tabs rail button"), $reader)
+                check(NSLocalizedString("settings.general.fork.railButtons.copyLink", value: "Copy Link", comment: "Floating Tabs rail button"), $copyLink)
+                check(NSLocalizedString("settings.general.fork.railButtons.autoplay", value: "Autoplay", comment: "Floating Tabs rail button"), $autoplay)
+                check(NSLocalizedString("settings.general.fork.railButtons.extensions", value: "Extensions", comment: "Floating Tabs rail button"), $extensions)
+                check(NSLocalizedString("settings.general.fork.railButtons.downloads", value: "Downloads", comment: "Floating Tabs rail button"), $downloads)
+            }
+        }
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func check(_ title: String, _ isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            Text(title)
+                .font(.system(size: 12))
+                .themedForeground(.textPrimary)
+        }
+        .toggleStyle(.checkbox)
+        .controlSize(.small)
     }
 }
 

@@ -444,7 +444,8 @@ extension Bookmark: ContextMenuRepresentable {
             return
         }
         let state = windowController.browserState
-        if state.layoutMode != .comfortable {
+        // Fork: Floating Tabs has no sidebar row to name the folder in.
+        if state.layoutMode != .comfortable && !ForkTabManager.isLayoutActive {
             // Create an untitled folder and immediately enter inline edit mode.
             let untitledName = NSLocalizedString("sidebar.bookmarkFolder.defaultName", value: "Untitled", comment: "Default name for new bookmark folder")
             state.bookmarkManager.addFolderWithEditing(title: untitledName, to: self)

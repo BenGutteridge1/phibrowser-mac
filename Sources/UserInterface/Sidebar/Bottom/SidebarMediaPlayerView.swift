@@ -319,11 +319,16 @@ struct SidebarMediaPlayerView: View {
     static let topBarStackRaise: CGFloat = 3
     /// The Floating Tabs panel's card: the theme's own surface, solid, lifted
     /// a step towards white in dark themes and to near white in light ones.
-    private var panelCardFill: Color {
-        let base = ThemedColor.windowOverlayBackground.resolve(theme: theme, appearance: appearance)
-            .withAlphaComponent(1)
-        let lifted = base.blended(withFraction: appearance.isDark ? 0.1 : 0.55, of: .white) ?? base
-        return Color(nsColor: lifted)
+    /// The Floating Tabs panes' own colours when they are opaque: the
+    /// Space's colour run, or the theme's overlay colour, solid.
+    private var panelCardFill: AnyShapeStyle {
+        if let colors = theme.navigationColors(for: appearance), colors.count > 1 {
+            return AnyShapeStyle(LinearGradient(colors: colors.map { Color(nsColor: $0.withAlphaComponent(1)) },
+                                                startPoint: .top, endPoint: .bottom))
+        }
+        let base = theme.navigationColors(for: appearance)?.first
+            ?? ThemedColor.windowOverlayBackground.resolve(theme: theme, appearance: appearance)
+        return AnyShapeStyle(Color(nsColor: base.withAlphaComponent(1)))
     }
 
     /// The Floating Tabs panel's stack: the top bar's, a touch deeper for

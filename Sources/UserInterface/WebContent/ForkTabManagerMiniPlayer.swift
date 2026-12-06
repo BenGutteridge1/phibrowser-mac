@@ -207,3 +207,151 @@ final class ForkTabManagerMiniPlayer: NSView {
         return CATransform3DConcat(transform, CATransform3DMakeTranslation(0, -lift, 0))
     }
 }
+
+// MARK: - Window corner
+
+/// A borderless panel that never takes focus: the player's buttons work
+/// without it.
+private final class ForkMiniPlayerNSPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
+/// Fork: Floating Tabs' mini player, floating in the browser window's
+/// bottom-right corner, clear of both edges. Like the floating history panel
+/// it is a child window of the browser window, not part of the page, so it
+/// stays put across tab and Space switches and page loads. The window's
+/// media controller is the window's own (`SpaceWindowSlot`), shared by its
+/// Spaces; the player follows the Space in front.
+@MainActor
+final class ForkMiniPlayerWindow: NSObject {
+    private static var windows: [ObjectIdentifier: ForkMiniPlayerWindow] = [:]
+    private static let margin: CGFloat = 14
+    /// Room around the card for its shadow.
+    private static let shadowPad: CGFloat = 16
+
+    /// Puts the player in `controller`'s window, or brings it to the Space
+    /// now in front.
+    static func attach(to controller: SpaceSessionController) {
+        guard let window = controller.window else { return }
+        let key = ObjectIdentifier(window)
+        let existing = windows[key] ?? {
+            let created = ForkMiniPlayerWindow(parent: window)
+            windows[key] = created
+            return created
+        }()
+        existing.bind(controller)
+    }
+
+    /// Takes the player out of every window (the layout is off).
+    static func detachAll() {
+        windows.values.forEach { $0.tearDown() }
+        windows.removeAll()
+    }
+
+    private weak var parent: NSWindow?
+    private let panel = ForkMiniPlayerNSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                                              backing: .buffered, defer: true)
+    private let container = NSView()
+    private var player: ForkTabManagerMiniPlayer?
+    private weak var session: BrowserState?
+    private var observers: [NSObjectProtocol] = []
+    private var slotObserver: AnyCancellable?
+
+    private init(parent: NSWindow) {
+        self.parent = parent
+        super.init()
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.level = .normal
+        panel.hidesOnDeactivate = false
+        panel.isMovableByWindowBackground = false
+        panel.isReleasedWhenClosed = false
+        container.wantsLayer = true
+        panel.contentView = container
+        let center = NotificationCenter.default
+        for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
+                     NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+            observers.append(center.addObserver(forName: name, object: parent, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.position() }
+            })
+        }
+        observers.append(center.addObserver(forName: NSWindow.willCloseNotification, object: parent, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let parent = self.parent else { return }
+                self.tearDown()
+                Self.windows[ObjectIdentifier(parent)] = nil
+            }
+        })
+    }
+
+    private func bind(_ controller: SpaceSessionController) {
+        let state = controller.browserState
+        // A Space switch: follow the Space in front.
+        if slotObserver == nil, let slot = state.windowController?.slot {
+            slotObserver = slot.$activeSpaceId
+                .dropFirst()
+                .removeDuplicates()
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    DispatchQueue.main.async {
+                        guard let self, let parent = self.parent,
+                              let current = SpaceSessionControllersManager.shared.findControllerWith(window: parent) else { return }
+                        self.bind(current)
+                    }
+                }
+        }
+        guard session !== state else {
+            player?.setActive(true)
+            return
+        }
+        player?.setActive(false)
+        player?.removeFromSuperview()
+        session = state
+        let media = state.windowController?.slot?.sidebarMediaController ?? controller.mainSplitViewController.forkMediaController
+        let player = ForkTabManagerMiniPlayer(state: state, controller: media)
+        player.onHeightChange = { [weak self] in self?.position() }
+        container.addSubview(player)
+        self.player = player
+        panel.appearance = parent?.effectiveAppearance
+        player.setActive(true)
+        position()
+    }
+
+    /// The card in the window's bottom-right corner; the panel only while
+    /// there is one.
+    private func position() {
+        guard let parent, let player else { return }
+        let height = player.cardHeight
+        guard height > 0 else {
+            if panel.parent != nil { parent.removeChildWindow(panel) }
+            panel.orderOut(nil)
+            return
+        }
+        let pad = Self.shadowPad
+        let width = ForkTabManagerMiniPlayer.width
+        let size = NSSize(width: width + pad * 2, height: height + pad * 2)
+        let frame = parent.frame
+        let origin = NSPoint(x: frame.maxX - Self.margin - width + SidebarMediaPlayerView.panelStackPeek - pad,
+                             y: frame.minY + Self.margin - pad)
+        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        container.frame = NSRect(origin: .zero, size: size)
+        player.frame = NSRect(x: pad, y: pad, width: width, height: height)
+        if panel.parent !== parent {
+            parent.addChildWindow(panel, ordered: .above)
+        }
+        if !panel.isVisible { panel.orderFront(nil) }
+    }
+
+    private func tearDown() {
+        player?.setActive(false)
+        player?.removeFromSuperview()
+        player = nil
+        slotObserver = nil
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers.removeAll()
+        if let parent, panel.parent === parent { parent.removeChildWindow(panel) }
+        panel.orderOut(nil)
+    }
+}

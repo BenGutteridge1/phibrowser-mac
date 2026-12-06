@@ -52,7 +52,10 @@ struct GeneralSettingView: View {
                     ThemeSectionView()
                 }
                 AppearanceSectionView()
+                ForkTopBarSettingsSection()
+                ForkFloatingTabsSettingsSection()
                 BrowsingSectionView()
+                ForkVideoSettingsSection()
                 ForkAutoplaySettingsSection()
                     .id(ForkAutoplay.settingsAnchor)
                 ForkSelectionTranslateSettingsSection()
@@ -251,6 +254,10 @@ private struct AppearanceSectionView: View {
                         .controlSize(.mini)
                         .themedTint(.themeColor)
                 }
+
+                Divider()
+
+                ForkWindowDragNotchRow()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .appearanceDidChange)) { _ in
@@ -482,21 +489,10 @@ private struct BrowsingSectionView: View {
                         }
                     }
                 }
-                GeneralContainerView {
-                    ForkLastTabEmptyStateRow()
-                    Divider()
-                    ForkFullscreenHintRow()
-                    Divider()
-                    ForkVideoPiPButtonRow()
-                    Divider()
-                    ForkTopBarVideoRow()
-                    Divider()
-                    ForkTopBarScrollingTabsRow()
-                    Divider()
-                    ForkFloatingTabsRows()
-                    Divider()
-                    ForkWindowDragNotchRow()
-                }
+
+                Divider()
+
+                ForkLastTabEmptyStateRow()
             }
         }
     }

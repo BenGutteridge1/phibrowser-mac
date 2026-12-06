@@ -207,7 +207,7 @@ final class TopBarController: NSViewController {
     /// tree, which receives it from the window (`useMediaController`).
     var mediaController: SidebarMediaController? {
         didSet {
-            guard mediaController !== oldValue, !isTabManager else { return }
+            guard mediaController !== oldValue else { return }
             mountMiniPlayer()
         }
     }
@@ -287,19 +287,10 @@ final class TopBarController: NSViewController {
 
     // MARK: - Initialization
 
-    init(browserState: BrowserState, tabManagerAccessory: NSView? = nil) {
+    init(browserState: BrowserState) {
         self.browserState = browserState
-        self.tabManagerAccessory = tabManagerAccessory
         super.init(nibName: nil, bundle: nil)
-        if tabManagerAccessory != nil { leadingInset = 10 }
     }
-
-    /// Fork: the Floating Tabs panel's top row (`ForkTabManager`): this bar
-    /// without the tabs, the Space's folders or the mini player, with the
-    /// panel's tab search in the tabs' place, and no window lights to clear.
-    private let tabManagerAccessory: NSView?
-    private var isTabManager: Bool { tabManagerAccessory != nil }
-    private let accessorySeparator = TopBarSeparator()
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
@@ -327,7 +318,6 @@ final class TopBarController: NSViewController {
 
     func setActive(_ active: Bool) {
         pinnedTiles.setActive(active)
-        guard !isTabManager else { return }
         tabStrip.setActive(active)
         spacePins.setActive(active)
     }
@@ -400,57 +390,53 @@ final class TopBarController: NSViewController {
 
         stackView.addArrangedSubview(pinnedSeparator)
 
-        if !isTabManager {
-            // Space pins and folders.
-            stackView.addArrangedSubview(spacePins)
-            spacePins.translatesAutoresizingMaskIntoConstraints = false
-            let pinsWidth = spacePins.widthAnchor.constraint(equalToConstant: 0)
-            pinsWidth.priority = NSLayoutConstraint.Priority(700)
-            spacePinsWidth = pinsWidth
-            NSLayoutConstraint.activate([
-                pinsWidth,
-                spacePins.heightAnchor.constraint(equalTo: stackView.heightAnchor),
-            ])
-            spacePins.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(650), for: .horizontal)
-            // Its pills never squeeze below their icons: past that the tabs give
-            // way (their 120pt floor is 750).
-            let pinsFloor = spacePins.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
-            pinsFloor.priority = NSLayoutConstraint.Priority(760)
-            pinsFloor.isActive = true
-            spacePinsFloor = pinsFloor
-            spacePins.onPreferredWidthChange = { [weak self] width in
-                guard let self else { return }
-                let animates = self.spacePins.animatesWidthChange
-                    && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-                guard animates else {
-                    self.spacePinsWidth?.constant = width
-                    self.updateZoneVisibility()
-                    self.updateFit()
-                    return
-                }
-                // A folder opening or shutting, or a compressed folder growing
-                // under the pointer: the zone widens or narrows on the tabs'
-                // hover clock and everything after it slides along.
+        // Space pins and folders.
+        stackView.addArrangedSubview(spacePins)
+        spacePins.translatesAutoresizingMaskIntoConstraints = false
+        let pinsWidth = spacePins.widthAnchor.constraint(equalToConstant: 0)
+        pinsWidth.priority = NSLayoutConstraint.Priority(700)
+        spacePinsWidth = pinsWidth
+        NSLayoutConstraint.activate([
+            pinsWidth,
+            spacePins.heightAnchor.constraint(equalTo: stackView.heightAnchor),
+        ])
+        spacePins.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(650), for: .horizontal)
+        // Its pills never squeeze below their icons: past that the tabs give
+        // way (their 120pt floor is 750).
+        let pinsFloor = spacePins.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
+        pinsFloor.priority = NSLayoutConstraint.Priority(760)
+        pinsFloor.isActive = true
+        spacePinsFloor = pinsFloor
+        spacePins.onPreferredWidthChange = { [weak self] width in
+            guard let self else { return }
+            let animates = self.spacePins.animatesWidthChange
+                && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            guard animates else {
+                self.spacePinsWidth?.constant = width
                 self.updateZoneVisibility()
-                NSAnimationContext.runAnimationGroup({ context in
-                    context.duration = 0.22
-                    context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
-                    context.allowsImplicitAnimation = true
-                    self.spacePinsWidth?.constant = width
-                    self.view.layoutSubtreeIfNeeded()
-                }, completionHandler: { [weak self] in
-                    self?.updateFit()
-                })
+                self.updateFit()
+                return
             }
-            stackView.addArrangedSubview(tabsSeparator)
+            // A folder opening or shutting, or a compressed folder growing
+            // under the pointer: the zone widens or narrows on the tabs'
+            // hover clock and everything after it slides along.
+            self.updateZoneVisibility()
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.22
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
+                context.allowsImplicitAnimation = true
+                self.spacePinsWidth?.constant = width
+                self.view.layoutSubtreeIfNeeded()
+            }, completionHandler: { [weak self] in
+                self?.updateFit()
+            })
         }
+        stackView.addArrangedSubview(tabsSeparator)
 
         // The address field, then the tabs.
         stackView.addArrangedSubview(addressField)
         addressField.translatesAutoresizingMaskIntoConstraints = false
-        // The tab manager's row shares its room with the tab search.
-        let fieldWidth = addressField.widthAnchor.constraint(
-            equalToConstant: isTabManager ? Self.tabManagerAddressFieldWidth : Self.addressFieldWidth)
+        let fieldWidth = addressField.widthAnchor.constraint(equalToConstant: Self.addressFieldWidth)
         // The field keeps the sidebar's width; only a window at its
         // narrowest (400pt), with the tabs and pins already spent, makes it
         // give way rather than break the row's constraints.
@@ -462,34 +448,20 @@ final class TopBarController: NSViewController {
         ])
         addressField.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(999), for: .horizontal)
 
-        if let accessory = tabManagerAccessory {
-            // The panel's tab search where the tabs were.
-            accessorySeparator.fadesEnds = true
-            pinnedSeparator.fadesEnds = true
-            stackView.addArrangedSubview(accessorySeparator)
-            stackView.addArrangedSubview(accessory)
-            accessory.translatesAutoresizingMaskIntoConstraints = false
-            accessory.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            accessory.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            let searchRoom = accessory.widthAnchor.constraint(greaterThanOrEqualToConstant: 240)
-            searchRoom.priority = NSLayoutConstraint.Priority(760)
-            searchRoom.isActive = true
-        } else {
-            // Tabs. Dragged onto the Space's bookmarks, a tab becomes one, in a
-            // folder too (fork).
-            tabStrip.forkBookmarkBar = spacePins
-            stackView.addArrangedSubview(tabStrip)
-            tabStrip.translatesAutoresizingMaskIntoConstraints = false
-            tabStrip.heightAnchor.constraint(equalTo: stackView.heightAnchor).isActive = true
-            tabStrip.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            tabStrip.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            let minimumTabs = tabStrip.widthAnchor.constraint(greaterThanOrEqualToConstant: 120)
-            minimumTabs.priority = NSLayoutConstraint.Priority(750)
-            minimumTabs.isActive = true
+        // Tabs. Dragged onto the Space's bookmarks, a tab becomes one, in a
+        // folder too (fork).
+        tabStrip.forkBookmarkBar = spacePins
+        stackView.addArrangedSubview(tabStrip)
+        tabStrip.translatesAutoresizingMaskIntoConstraints = false
+        tabStrip.heightAnchor.constraint(equalTo: stackView.heightAnchor).isActive = true
+        tabStrip.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        tabStrip.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let minimumTabs = tabStrip.widthAnchor.constraint(greaterThanOrEqualToConstant: 120)
+        minimumTabs.priority = NSLayoutConstraint.Priority(750)
+        minimumTabs.isActive = true
 
-            // Mini player, then the sidebar's bottom-bar buttons.
-            mountMiniPlayer()
-        }
+        // Mini player, then the sidebar's bottom-bar buttons.
+        mountMiniPlayer()
         let trailing = TopBarTrailingButtons(
             cardManager: NotificationCardManager.shared,
             layout: trailingState,
@@ -508,7 +480,7 @@ final class TopBarController: NSViewController {
         downloadViewModel.bindTo(browserState.downloadsManager)
 
         bar.menu = stripContextMenu
-        if !isTabManager { tabStrip.menu = stripContextMenu }
+        tabStrip.menu = stripContextMenu
         navigationHost.menu = stripContextMenu
         trailingHost.menu = stripContextMenu
 
@@ -565,23 +537,9 @@ final class TopBarController: NSViewController {
         )
     }
 
-    /// The tab manager's row: what its fixed zones take, plus room for the
-    /// tab search to be usable.
-    var tabManagerRowWidth: CGFloat {
-        guard isViewLoaded, let accessory = tabManagerAccessory else { return 0 }
-        let zones = stackView.arrangedSubviews.filter { !$0.isHidden && $0 !== accessory }
-        let fixed = zones.reduce(0) { $0 + $1.frame.width }
-        let gaps = stackView.spacing * CGFloat(zones.count)
-        let accessoryExtras = accessory.subviews.filter { !$0.isHidden }.count > 1 ? 60 : 0
-        return leadingInset + 8 + fixed + gaps + 240 + CGFloat(accessoryExtras)
-    }
-
-    /// The tab manager's address field: room for a host, beside the search.
-    static let tabManagerAddressFieldWidth: CGFloat = 180
-
     private func settingsChanged() {
         applySpacesPickerVisibility()
-        let width = isTabManager ? Self.tabManagerAddressFieldWidth : Self.addressFieldWidth
+        let width = Self.addressFieldWidth
         if let constraint = addressFieldWidth, abs(constraint.constant - width) > 0.5 {
             constraint.constant = width
         }
@@ -599,12 +557,8 @@ final class TopBarController: NSViewController {
     /// An empty zone and the rule after it leave the row.
     private func updateZoneVisibility() {
         let hasTiles = pinnedTiles.rowContentWidth > 0
-        // The tab manager's row is built before it is live: its tiles stay
-        // in the row, at no width, so they lay out and measure themselves
-        // once they arrive.
-        pinnedTiles.view.isHidden = !hasTiles && !isTabManager
+        pinnedTiles.view.isHidden = !hasTiles
         pinnedSeparator.isHidden = !hasTiles
-        guard !isTabManager else { return }
         let hasPins = spacePins.preferredWidth > 0
         spacePins.isHidden = !hasPins
         tabsSeparator.isHidden = !hasPins
@@ -636,7 +590,7 @@ final class TopBarController: NSViewController {
     // MARK: - Width ladder
 
     private func updateFit() {
-        guard isViewLoaded, view.bounds.width > 0, !isTabManager else { return }
+        guard isViewLoaded, view.bounds.width > 0 else { return }
         fittedWidth = view.bounds.width
         let spaceRowWidth = spacesPickerRow.isHidden ? 0
             : spaceStripWidth - SpacesStripView.trailingSlotWidth
@@ -777,7 +731,7 @@ final class TopBarController: NSViewController {
 
     /// The player takes interactions while this bar is on screen.
     func updateMiniPlayerActivation() {
-        guard let mediaController, !isTabManager else { return }
+        guard let mediaController else { return }
         let surface = SidebarMediaController.Surface(session: browserState, kind: .topBar)
         let window = view.window
         let active = browserState.layoutMode.isTraditional
@@ -960,7 +914,6 @@ final class TopBarController: NSViewController {
 
     /// The row starts just past the window's lights.
     private func updateLeadingInset() {
-        guard !isTabManager else { return }
         let window = view.window
         let button = window?.standardWindowButton(.zoomButton)
         observeFrameChanges(zoomButton: button)

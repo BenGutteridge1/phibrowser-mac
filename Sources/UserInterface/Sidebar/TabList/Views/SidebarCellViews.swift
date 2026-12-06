@@ -1746,20 +1746,27 @@ final class SidebarCleanupButton: NSButton {
     private static let cornerRadius: CGFloat = 4
     private static let safetyTimeout: TimeInterval = 8.0
 
+    /// Fork: the Floating Tabs rail draws these larger and in the text
+    /// colour, to match its other buttons.
+    private let iconSize: CGFloat
+    private let tint: ThemedColor
+
     private lazy var animationView: LottieAnimationNSView = {
         let config = LottieAnimationViewConfig(
             animationName: kind.rawValue,
-            size: CGSize(width: Self.buttonSize, height: Self.buttonSize),
+            size: CGSize(width: iconSize, height: iconSize),
             animationTrigger: .manual,
-            themedTintColor: .textMuted,
+            themedTintColor: tint,
             loopMode: kind == .organize ? .loop : .playOnce,
             allowsHitTesting: false
         )
         return LottieAnimationNSView(config: config)
     }()
 
-    init(kind: Kind) {
+    init(kind: Kind, iconSize: CGFloat = SidebarCleanupButton.buttonSize, tint: ThemedColor = .textMuted) {
         self.kind = kind
+        self.iconSize = iconSize
+        self.tint = tint
         super.init(frame: .zero)
         configure()
     }

@@ -212,6 +212,10 @@ final class TabSwitchManager {
         if session.isOverlayVisible {
             let selectedTabID = session.candidateTabIDs[safe: session.selectedIndex] ?? -1
             windowController?.updateSelection(selectedTabID: selectedTabID)
+            // Fork: the Floating Tabs card view lights the card instead.
+            if windowController == nil {
+                ForkTabManager.highlightTabSwitch(in: browserState?.windowController?.window, selected: selectedTabID)
+            }
         } else {
             session.pendingRevealWorkItem?.cancel()
             self.session?.pendingRevealWorkItem = nil
@@ -481,8 +485,10 @@ final class TabSwitchManager {
         session.isOverlayVisible = true
         self.session = session
 
-        let items = buildItems(from: session)
         let selectedTabID = session.candidateTabIDs[safe: session.selectedIndex] ?? -1
+        // Fork: the Floating Tabs card view shows the switch in its panes.
+        if ForkTabManager.showTabSwitch(in: window, selected: selectedTabID) { return }
+        let items = buildItems(from: session)
         let controller = TabSwitchWindowController(parentWindow: window)
         controller.selectionDelegate = self
         controller.update(
@@ -509,6 +515,9 @@ final class TabSwitchManager {
     }
 
     private func dismissOverlay() {
+        if windowController == nil, session?.isOverlayVisible ?? true {
+            ForkTabManager.endTabSwitch(in: browserState?.windowController?.window)
+        }
         windowController?.dismiss()
         windowController = nil
         snapshotCache.removeAll()

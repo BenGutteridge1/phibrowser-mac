@@ -327,7 +327,7 @@ final class ForkPinnedLivePreview: NSObject {
         var origin: NSPoint
         // Below the tile in the top bar and in the Floating Tabs panel's top
         // row, which holds the pinned tiles there.
-        if state.layoutMode.isTraditional || ForkTabManager.isLayoutActive {
+        if state.layoutMode.isTraditional || (ForkTabManager.isLayoutActive && !ForkTabManager.usesCards) {
             origin = NSPoint(x: anchorRect.minX,
                              y: anchorRect.minY - Self.gap - currentCardSize.height)
             origin.x = min(max(origin.x, visible.minX + Self.gap), visible.maxX - currentCardSize.width - Self.gap)
