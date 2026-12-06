@@ -918,6 +918,7 @@ extension AppController {
                 || item.tag == CommandWrapper.PHI_SHARE_PAGE.rawValue
                 || item.action == #selector(AppController.copyFullPageScreenshotFromMenu(_:))
                 || item.action == #selector(AppController.capturePageAreaFromMenu(_:))
+                || item.action == #selector(AppController.sendToPhoneFromMenu(_:))
                 || item.tag == CommandWrapper.PHI_SAVE_FOR_LATER.rawValue
                 || item.tag == AppController.fileSaveForLaterLibraryItemTag
                 || item.tag == AppController.filePageActionItemTag
@@ -980,6 +981,13 @@ extension AppController {
         Shortcuts.updateShortcut(for: sharePageItem)
         sharePageItem.target = target
 
+        // Fork: Send to Phone (`ForkTabBridge`), beside Share.
+        let sendToPhoneItem = NSMenuItem(
+            title: NSLocalizedString("app.fileMenu.sendToPhone", value: "Send to Phone\u{2026}",
+                                     comment: "File menu - Send the page to Psi on a paired phone, or pair one"),
+            action: #selector(AppController.sendToPhoneFromMenu(_:)), keyEquivalent: "")
+        sendToPhoneItem.target = target
+
         let screenshotItem = NSMenuItem(
             title: NSLocalizedString(
                 "app.fileMenu.copyFullPageScreenshot",
@@ -1008,10 +1016,12 @@ extension AppController {
             subMenu.insertItem(screenshotItem, at: printIndex)
             subMenu.insertItem(areaScreenshotItem, at: printIndex + 1)
             subMenu.insertItem(sharePageItem, at: printIndex + 2)
+            subMenu.insertItem(sendToPhoneItem, at: printIndex + 3)
         } else {
             subMenu.addItem(screenshotItem)
             subMenu.addItem(areaScreenshotItem)
             subMenu.addItem(sharePageItem)
+            subMenu.addItem(sendToPhoneItem)
         }
 
         // Page actions go in last, whichever way this returns, so their
@@ -1596,6 +1606,13 @@ extension AppController {
     @MainActor
     @objc func sharePageFromMenu(_ sender: Any?) {
         SpaceSessionControllersManager.shared.activeWindowController?.sharePage(sender)
+    }
+
+    /// Fork: File › Send to Phone.
+    @objc func sendToPhoneFromMenu(_ sender: Any?) {
+        MainActor.assumeIsolated {
+            ForkSendToPhone.toggleFromMenu(in: SpaceSessionControllersManager.shared.activeWindowController)
+        }
     }
 
     /// Starts a new AI conversation in the focused tab's sidebar.

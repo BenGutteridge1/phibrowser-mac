@@ -346,6 +346,7 @@
 		3776773A3801FCD86F0A2D52 /* ForkAutoplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B4056840A15C8C2DBB33499 /* ForkAutoplay.swift */; };
 		9FD857F044371D7F9705FB99 /* ForkFullscreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07042F62990E5FC9B32B374 /* ForkFullscreen.swift */; };
 		6099C59C819354F8B9A88B36 /* ForkTabManagerMiniPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71095616E587D13D8A266544 /* ForkTabManagerMiniPlayer.swift */; };
+		AC4F42AD7E728BF190CDFA79 /* ForkTabBridgePopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2542A95AF7D8A94BF46CD50 /* ForkTabBridgePopover.swift */; };
 		D47010A6657E91C5C7181F3D /* ForkTabCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9747479B9AEB40B63859DE72 /* ForkTabCards.swift */; };
 		BF9131C5391AD1A8A369226E /* ForkTabCardsGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D0F05F4E8D9D6987D79D505 /* ForkTabCardsGrid.swift */; };
 		C2DCB9C5157D80A5CBED37A3 /* ForkTabManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BC7E8855A5E1F75551F6148 /* ForkTabManager.swift */; };
@@ -755,6 +756,7 @@
 		EAD00000000000000000001C /* URLPatternMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAD00000000000000000001B /* URLPatternMatcher.swift */; };
 		EAD000000000000000000024 /* AgentSpaceRouter+Reader.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAD000000000000000000023 /* AgentSpaceRouter+Reader.swift */; };
 		EAD000000000000000000026 /* ReaderExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAD000000000000000000025 /* ReaderExportService.swift */; };
+		8B4A9349DF7359DBA6ED8F03 /* ForkTabBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B328C724B256F5005F17AE5 /* ForkTabBridge.swift */; };
 		63606184D2ABD354EDA273FD /* ForkDeepLClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E20AD1A5DBB183D05B26F20 /* ForkDeepLClient.swift */; };
 		E9DE16ACB3EBD7566A2122B1 /* ForkTickTickAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6535C265A25ADEBEE962FEE9 /* ForkTickTickAPIClient.swift */; };
 		EAD000000000000000000028 /* ReaderImageInliner.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAD000000000000000000027 /* ReaderImageInliner.swift */; };
@@ -1260,6 +1262,7 @@
 		2B4056840A15C8C2DBB33499 /* ForkAutoplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkAutoplay.swift; sourceTree = "<group>"; };
 		A07042F62990E5FC9B32B374 /* ForkFullscreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkFullscreen.swift; sourceTree = "<group>"; };
 		71095616E587D13D8A266544 /* ForkTabManagerMiniPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTabManagerMiniPlayer.swift; sourceTree = "<group>"; };
+		A2542A95AF7D8A94BF46CD50 /* ForkTabBridgePopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTabBridgePopover.swift; sourceTree = "<group>"; };
 		9747479B9AEB40B63859DE72 /* ForkTabCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTabCards.swift; sourceTree = "<group>"; };
 		3D0F05F4E8D9D6987D79D505 /* ForkTabCardsGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTabCardsGrid.swift; sourceTree = "<group>"; };
 		8BC7E8855A5E1F75551F6148 /* ForkTabManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTabManager.swift; sourceTree = "<group>"; };
@@ -1677,6 +1680,7 @@
 		EAD00000000000000000001B /* URLPatternMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URLPatternMatcher.swift; sourceTree = "<group>"; };
 		EAD000000000000000000023 /* AgentSpaceRouter+Reader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AgentSpaceRouter+Reader.swift"; sourceTree = "<group>"; };
 		EAD000000000000000000025 /* ReaderExportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderExportService.swift; sourceTree = "<group>"; };
+		9B328C724B256F5005F17AE5 /* ForkTabBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTabBridge.swift; sourceTree = "<group>"; };
 		9E20AD1A5DBB183D05B26F20 /* ForkDeepLClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkDeepLClient.swift; sourceTree = "<group>"; };
 		6535C265A25ADEBEE962FEE9 /* ForkTickTickAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTickTickAPIClient.swift; sourceTree = "<group>"; };
 		EAD000000000000000000027 /* ReaderImageInliner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderImageInliner.swift; sourceTree = "<group>"; };
@@ -1989,6 +1993,7 @@
 				8EB020143020000000000014 /* OblivionDataExportAPI.swift */,
 				8EB01BE23010BCED0043E59D /* OblivionDeletionAPI.swift */,
 				54A1001B2FE000000000001B /* TimeMachinePackageDownloader.swift */,
+				9B328C724B256F5005F17AE5 /* ForkTabBridge.swift */,
 				9E20AD1A5DBB183D05B26F20 /* ForkDeepLClient.swift */,
 				6535C265A25ADEBEE962FEE9 /* ForkTickTickAPIClient.swift */,
 				EAD000000000000000000027 /* ReaderImageInliner.swift */,
@@ -3412,6 +3417,7 @@
 				2B4056840A15C8C2DBB33499 /* ForkAutoplay.swift */,
 				A07042F62990E5FC9B32B374 /* ForkFullscreen.swift */,
 				71095616E587D13D8A266544 /* ForkTabManagerMiniPlayer.swift */,
+				A2542A95AF7D8A94BF46CD50 /* ForkTabBridgePopover.swift */,
 				9747479B9AEB40B63859DE72 /* ForkTabCards.swift */,
 				3D0F05F4E8D9D6987D79D505 /* ForkTabCardsGrid.swift */,
 				8BC7E8855A5E1F75551F6148 /* ForkTabManager.swift */,
@@ -4055,6 +4061,7 @@
 				3776773A3801FCD86F0A2D52 /* ForkAutoplay.swift in Sources */,
 				9FD857F044371D7F9705FB99 /* ForkFullscreen.swift in Sources */,
 				6099C59C819354F8B9A88B36 /* ForkTabManagerMiniPlayer.swift in Sources */,
+				AC4F42AD7E728BF190CDFA79 /* ForkTabBridgePopover.swift in Sources */,
 				D47010A6657E91C5C7181F3D /* ForkTabCards.swift in Sources */,
 				BF9131C5391AD1A8A369226E /* ForkTabCardsGrid.swift in Sources */,
 				C2DCB9C5157D80A5CBED37A3 /* ForkTabManager.swift in Sources */,
@@ -4424,6 +4431,7 @@
 				8EB020043020000000000004 /* OblivionDataExportAPI.swift in Sources */,
 				8EB01BE33010BCED0043E59D /* OblivionDeletionAPI.swift in Sources */,
 				54A1000B2FE000000000000B /* TimeMachinePackageDownloader.swift in Sources */,
+				8B4A9349DF7359DBA6ED8F03 /* ForkTabBridge.swift in Sources */,
 				63606184D2ABD354EDA273FD /* ForkDeepLClient.swift in Sources */,
 				E9DE16ACB3EBD7566A2122B1 /* ForkTickTickAPIClient.swift in Sources */,
 				EAD000000000000000000028 /* ReaderImageInliner.swift in Sources */,

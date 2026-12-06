@@ -53,6 +53,30 @@ class SideAddressBar: NSView {
         return button
     }()
 
+    /// Fork: Send to Phone (`ForkTabBridge`): sends the page to Psi on a
+    /// paired phone, or shows the pairing code.
+    private lazy var sendToPhoneButton: HoverableButtonNSView = {
+        let config = HoverableButtonConfig(
+            imageSize: .init(width: 12, height: 12),
+            systemName: ForkSendToPhone.symbol,
+            symbolWeight: .medium,
+            hoverBackgroundColor: .hover,
+            cornerRadius: 4
+        )
+        let button = HoverableButtonNSView(config: config) { [weak self] in
+            guard let self else { return }
+            self.window?.customTooltipController.dismissAll()
+            ForkSendToPhone.toggle(from: self.sendToPhoneButton, state: self.sessionBrowserState)
+        }
+        button.identifier = ForkSendToPhoneAnchor.buttonIdentifier
+        button.toolTip = ForkSendToPhone.title
+        button.setAccessibilityLabel(ForkSendToPhone.title)
+        button.snp.makeConstraints { make in
+            make.size.equalTo(CGSize(width: 24, height: 24))
+        }
+        return button
+    }()
+
     /// Fork: autoplay for the current site (`ForkAutoplay`). A click
     /// allows the site to autoplay, or returns it to the autoplay rules; a
     /// right-click shows every option. Two buttons, one per look (allowed:
@@ -107,6 +131,7 @@ class SideAddressBar: NSView {
     private func updateForkButtonVisibility() {
         let isPlaceholder = sessionBrowserState?.isInPlaceholderMode ?? false
         copyURLButton.isHidden = isPlaceholder || !ForkSettings.showsCopyLinkButton
+        sendToPhoneButton.isHidden = isPlaceholder || !ForkSettings.showsSendToPhoneButton
         let site = ForkAutoplay.site(of: currentTab?.url)
         let showsAutoplay = !isPlaceholder && ForkSettings.showsAutoplayButton
             && ForkSettings.autoplayControlEnabled && site != nil
@@ -835,6 +860,7 @@ class SideAddressBar: NSView {
         rightStackView.addArrangedSubview(memoryMenuButton)
         rightStackView.addArrangedSubview(autoplayAllowedButton)
         rightStackView.addArrangedSubview(autoplayRulesButton)
+        rightStackView.addArrangedSubview(sendToPhoneButton)
         rightStackView.addArrangedSubview(copyURLButton)
         // The extensions menu (extensions, Autoplay, the site's settings)
         // in either place; the top bar's pinned extension tiles stay its own.

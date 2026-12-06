@@ -115,6 +115,8 @@ enum ForkSettings {
         /// Sites with their own autoplay rule: host → `AutoplaySiteRule` raw value.
         static let autoplaySiteRules = "fork.autoplay.siteRules"
         static let showsCopyLinkButton = "fork.addressBar.showsCopyLink"
+        /// The Send to Phone button (`ForkTabBridge`), in every layout.
+        static let showsSendToPhoneButton = "fork.tabBridge.showsButton"
         static let selectionTranslateEnabled = "fork.translate.enabled"
         /// DeepL's target: "EN-GB" or "EN-US".
         static let translateEnglishVariant = "fork.translate.englishVariant"
@@ -209,6 +211,9 @@ enum ForkSettings {
 
     /// The sidebar address bar's Copy Link button. On by default.
     static var showsCopyLinkButton: Bool { bool(Key.showsCopyLinkButton, default: true) }
+    /// The Send to Phone button: in the address bar, the top bar's address
+    /// field and the Floating Tabs rail. On by default.
+    static var showsSendToPhoneButton: Bool { bool(Key.showsSendToPhoneButton, default: true) }
     /// The sidebar address bar's Autoplay button. On by default.
     static var showsAutoplayButton: Bool { bool(Key.showsAutoplayButton, default: true) }
     /// The sidebar address bar's Reader View button. On by default.

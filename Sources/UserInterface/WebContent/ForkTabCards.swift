@@ -367,11 +367,12 @@ final class ForkTabCardsPresenter: NSObject {
         closeAfterChoosing()
     }
 
-    /// Choosing shuts the panes when set, and always when only the pointer's
-    /// visit, ⌘ or Ctrl-Tab brought them.
+    /// Choosing shuts the panes when set, and always after Ctrl-Tab. Off,
+    /// panes the pointer brought stay while it is over them and slip away
+    /// once it leaves; ⌘-revealed ones go when ⌘ is let go.
     private func closeAfterChoosing() {
         guard isOpen else { return }
-        if reason != .pinned || ForkSettings.tabManagerClosesOnChoice { close(animated: true) }
+        if reason == .tabSwitch || ForkSettings.tabManagerClosesOnChoice { close(animated: true) }
     }
 
     // MARK: Search
@@ -758,7 +759,7 @@ final class ForkTabCardsHostView: NSView {
 
 /// The top bar's row stood on end, top to bottom: back, forward and reload;
 /// the Spaces; pinned tiles; the Space's folders and bookmarks; the address
-/// bar's Reader, Copy Link, Autoplay and Extensions buttons (each can be
+/// bar's Reader, Copy Link, Send to Phone, Autoplay and Extensions buttons (each can be
 /// turned off from the right-click menu). Search, Tidy, Clear All and Downloads sit at
 /// its foot.
 @MainActor
@@ -800,6 +801,16 @@ final class ForkTabCardsRailView: NSView {
         )
         let button = HoverableButtonNSView(config: config) { [weak self] in self?.copyLink() }
         button.toolTip = NSLocalizedString("sidebar.addressBar.copyLinkButtonTooltip", value: "Copy Link", comment: "Sidebar address bar - Copy current page URL button tooltip")
+        return button
+    }()
+    private lazy var sendToPhoneButton: HoverableButtonNSView = {
+        let button = Self.button(ForkSendToPhone.symbol, size: 15) { [weak self] in
+            guard let self else { return }
+            ForkSendToPhone.toggle(from: self.sendToPhoneButton, state: self.state)
+        }
+        button.identifier = ForkSendToPhoneAnchor.buttonIdentifier
+        button.toolTip = ForkSendToPhone.title
+        button.setAccessibilityLabel(ForkSendToPhone.title)
         return button
     }()
     private lazy var autoplayAllowedButton = makeAutoplayButton("play")
@@ -875,7 +886,7 @@ final class ForkTabCardsRailView: NSView {
             comment: "Sidebar separator - Close background ordinary tabs, keeping the currently displayed tab or split")
 
         var views: [NSView] = [backButton, forwardButton, reloadButton, pinned.view,
-                               readerButton, copyButton, autoplayAllowedButton, autoplayRulesButton, extensionsHost]
+                               readerButton, copyButton, sendToPhoneButton, autoplayAllowedButton, autoplayRulesButton, extensionsHost]
         if let spacesHost { views.append(spacesHost) }
         for view in views { content.addSubview(view) }
         for _ in 0..<6 {
@@ -956,6 +967,7 @@ final class ForkTabCardsRailView: NSView {
         forwardButton.alphaValue = (tab?.canGoForward ?? false) ? 1 : 0.4
         readerButton.isHidden = !(ForkSettings.tabCardsShowsReader && (tab?.isReaderOfferable ?? false))
         copyButton.isHidden = !ForkSettings.tabCardsShowsCopyLink || tab?.url == nil
+        sendToPhoneButton.isHidden = !ForkSettings.showsSendToPhoneButton
         let site = ForkAutoplay.site(of: tab?.url)
         let showsAutoplay = ForkSettings.tabCardsShowsAutoplay && ForkSettings.autoplayControlEnabled && site != nil
         let allowed = site.map { ForkAutoplay.rule(for: $0) == .allow } ?? false
@@ -1191,7 +1203,7 @@ final class ForkTabCardsRailView: NSView {
             }
             needsSeparator = true
         }
-        let address = [readerButton, copyButton, autoplayAllowedButton, autoplayRulesButton, extensionsHost]
+        let address = [readerButton, copyButton, sendToPhoneButton, autoplayAllowedButton, autoplayRulesButton, extensionsHost]
             .filter { !$0.isHidden }
         if !address.isEmpty {
             separator()

@@ -206,6 +206,7 @@ struct WebContentAddressBarView: View {
     @State private var isMemoryMenuShown = false
     @State private var isMemoryButtonHovering = false
     @State private var showCopyConfirmation = false
+    @AppStorage(ForkSettings.Key.showsSendToPhoneButton) private var showsSendToPhone = true
     @StateObject private var lottieState = LottieAnimationViewState()
     @Environment(\.phiTheme) private var theme
     @Environment(\.phiAppearance) private var appearance
@@ -267,6 +268,11 @@ struct WebContentAddressBarView: View {
                 HStack(spacing: 2) {
                     readerButton
                     memoryMenuButton
+                    if showsSendToPhone {
+                        ForkSendToPhoneAddressBarButton(browserState: browserState,
+                                                        isAddressBarHovering: isHoverActive,
+                                                        isMenuShown: isMenuShown)
+                    }
                     copyURLButton
                     menuButton
                 }
@@ -690,6 +696,57 @@ private struct ReaderButtonView: View {
         .animation(.easeInOut(duration: 0.15), value: isButtonHovering)
         .animation(.easeInOut(duration: 0.15), value: isActive)
     }
+}
+
+/// Fork: Send to Phone (`ForkTabBridge`), shown with the bar's other
+/// controls on hover.
+private struct ForkSendToPhoneAddressBarButton: View {
+    let browserState: BrowserState?
+    let isAddressBarHovering: Bool
+    let isMenuShown: Bool
+
+    @State private var isButtonHovering = false
+    @State private var anchor: NSView?
+
+    var body: some View {
+        Button {
+            anchor?.window?.customTooltipController.dismissAll()
+            if let anchor { ForkSendToPhone.toggle(from: anchor, state: browserState) }
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(Color(.sidebarTabHovered))
+                    .frame(width: 24, height: 24)
+                    .opacity(isButtonHovering ? 1 : 0)
+                Image(systemName: ForkSendToPhone.symbol)
+                    .font(.system(size: 11, weight: .medium))
+                    .themedForeground(.textPrimary)
+            }
+        }
+        .buttonStyle(.plain)
+        .frame(width: 24, height: 24)
+        .background(ForkSendToPhoneAnchorRepresentable { anchor = $0 }.allowsHitTesting(false))
+        .help(ForkSendToPhone.title)
+        .accessibilityLabel(ForkSendToPhone.title)
+        .onHover { isButtonHovering = $0 }
+        .opacity((isAddressBarHovering || isMenuShown) ? 1 : 0)
+        .animation(.easeInOut(duration: 0.15), value: isAddressBarHovering || isMenuShown)
+        .animation(.easeInOut(duration: 0.15), value: isButtonHovering)
+    }
+}
+
+/// The button's own view, tagged so File › Send to Phone can open from it.
+private struct ForkSendToPhoneAnchorRepresentable: NSViewRepresentable {
+    var onResolve: (NSView) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: .zero)
+        view.identifier = ForkSendToPhoneAnchor.buttonIdentifier
+        DispatchQueue.main.async { onResolve(view) }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
 private struct CopyURLButtonView: View {

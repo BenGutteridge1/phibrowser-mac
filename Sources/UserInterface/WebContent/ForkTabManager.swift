@@ -219,6 +219,8 @@ final class ForkTabManager: NSObject {
                             ForkSettings.Key.tabCardsShowsReader, ForkSettings.tabCardsShowsReader))
         menu.addItem(toggle(NSLocalizedString("tabManager.menu.rail.copyLink", value: "Copy Link", comment: "Floating Tabs - rail button toggle"),
                             ForkSettings.Key.tabCardsShowsCopyLink, ForkSettings.tabCardsShowsCopyLink))
+        menu.addItem(toggle(NSLocalizedString("tabManager.menu.rail.sendToPhone", value: "Send to Phone", comment: "Floating Tabs - rail button toggle"),
+                            ForkSettings.Key.showsSendToPhoneButton, ForkSettings.showsSendToPhoneButton))
         menu.addItem(toggle(NSLocalizedString("tabManager.menu.rail.autoplay", value: "Autoplay", comment: "Floating Tabs - rail button toggle"),
                             ForkSettings.Key.tabCardsShowsAutoplay, ForkSettings.tabCardsShowsAutoplay))
         menu.addItem(toggle(NSLocalizedString("tabManager.menu.rail.extensions", value: "Extensions", comment: "Floating Tabs - rail button toggle"),

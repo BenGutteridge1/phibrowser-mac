@@ -302,7 +302,9 @@ final class TabAreaContextMenuHelper: NSObject {
             (ForkSettings.Key.showsAutoplayButton,
              NSLocalizedString("common.tabAreaContextMenu.addressBarButtons.autoplay", value: "Autoplay", comment: "Tab area context menu - Address Bar Buttons submenu item that shows or hides the Autoplay button")),
             (ForkSettings.Key.showsReaderButton,
-             NSLocalizedString("common.tabAreaContextMenu.addressBarButtons.readerView", value: "Reader View", comment: "Tab area context menu - Address Bar Buttons submenu item that shows or hides the Reader View button"))
+             NSLocalizedString("common.tabAreaContextMenu.addressBarButtons.readerView", value: "Reader View", comment: "Tab area context menu - Address Bar Buttons submenu item that shows or hides the Reader View button")),
+            (ForkSettings.Key.showsSendToPhoneButton,
+             NSLocalizedString("common.tabAreaContextMenu.addressBarButtons.sendToPhone", value: "Send to Phone", comment: "Tab area context menu - Address Bar Buttons submenu item that shows or hides the Send to Phone button"))
         ]
         for (key, title) in entries {
             let item = NSMenuItem(title: title, action: #selector(toggleForkButtonVisibility(_:)), keyEquivalent: "")

@@ -16,6 +16,18 @@
         }
       }
     },
+    "common.tabAreaContextMenu.addressBarButtons.sendToPhone" : {
+      "comment" : "Tab area context menu - Address Bar Buttons submenu item that shows or hides the Send to Phone button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Send to Phone"
+          }
+        }
+      }
+    },
     "common.tabAreaContextMenu.topButtons.hideDuringVideo" : {
       "comment" : "Tab area context menu - Top Buttons submenu item, in the Comfortable layout, that turns on hiding the top bar while a video plays in the current tab",
       "extractionState" : "manual",
@@ -36,6 +48,18 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Scroll Tabs Instead of Shrinking"
+          }
+        }
+      }
+    },
+    "settings.general.fork.floatingTabs.inactiveHint" : {
+      "comment" : "General settings - hint at the top of the Floating Tabs section while another layout is chosen",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Choose Floating Tabs under Layout mode to use these."
           }
         }
       }
@@ -76421,6 +76445,270 @@
         }
       }
     },
+    "settings.general.fork.railButtons.autoplay" : {
+      "comment" : "Floating Tabs rail button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Autoplay"
+          }
+        }
+      }
+    },
+    "settings.general.fork.railButtons.back" : {
+      "comment" : "Floating Tabs rail button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Back"
+          }
+        }
+      }
+    },
+    "settings.general.fork.railButtons.copyLink" : {
+      "comment" : "Floating Tabs rail button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Copy Link"
+          }
+        }
+      }
+    },
+    "settings.general.fork.railButtons.description" : {
+      "comment" : "General settings - description under the Floating Tabs rail buttons",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Right-click the rail to change these there too."
+          }
+        }
+      }
+    },
+    "settings.general.fork.railButtons.downloads" : {
+      "comment" : "Floating Tabs rail button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Downloads"
+          }
+        }
+      }
+    },
+    "settings.general.fork.railButtons.extensions" : {
+      "comment" : "Floating Tabs rail button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions"
+          }
+        }
+      }
+    },
+    "settings.general.fork.railButtons.forward" : {
+      "comment" : "Floating Tabs rail button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Forward"
+          }
+        }
+      }
+    },
+    "settings.general.fork.railButtons.reader" : {
+      "comment" : "Floating Tabs rail button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reader"
+          }
+        }
+      }
+    },
+    "settings.general.fork.railButtons.reload" : {
+      "comment" : "Floating Tabs rail button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reload"
+          }
+        }
+      }
+    },
+    "settings.general.fork.railButtons.search" : {
+      "comment" : "Floating Tabs rail button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Search"
+          }
+        }
+      }
+    },
+    "settings.general.fork.railButtons.sendToPhone" : {
+      "comment" : "Floating Tabs rail button",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Send to Phone"
+          }
+        }
+      }
+    },
+    "settings.general.fork.railButtons.title" : {
+      "comment" : "General settings - which buttons the Floating Tabs rail shows",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Rail buttons"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabBridge.button.description" : {
+      "comment" : "General settings - description under the Send to Phone button toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "In the address bar, the top bar and the Floating Tabs rail. File › Send to Phone works either way. Tabs travel over your Wi-Fi only, never through a server."
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabBridge.button.title" : {
+      "comment" : "General settings - toggle: show the button that sends tabs to Psi on a phone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show the Send to Phone button"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabBridge.notPaired" : {
+      "comment" : "General settings - no phone is paired for Send to Phone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No phone paired"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabBridge.paired" : {
+      "comment" : "General settings - the phone Phi+ is paired with; %@ is its name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Paired with %@"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabBridge.pairHint" : {
+      "comment" : "General settings - how to pair a phone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Click the Send to Phone button, or choose File › Send to Phone, to show a code for Psi."
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabBridge.receiveHint" : {
+      "comment" : "General settings - what happens to tabs the paired phone sends",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tabs Psi sends open here in a new tab while Phi+ is open."
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabBridge.sectionTitle" : {
+      "comment" : "General settings - title of the section for sending tabs to and from Psi on a phone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Send to Phone"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabBridge.unpair" : {
+      "comment" : "General settings - button that forgets the paired phone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unpair"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabManagerCards.description" : {
+      "comment" : "General settings - description under the Floating Tabs card view toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tabs show as two columns of cards with previews. Off, they show as a list like the sidebar's. The window's left edge reveals the tabs on hover; ⌘S keeps them open."
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabManagerCards.title" : {
+      "comment" : "General settings - toggle: the Floating Tabs layout shows tabs as cards with previews; off, as a list like the sidebar's",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Card view"
+          }
+        }
+      }
+    },
     "settings.general.fork.tabManagerClosesOnChoice.title" : {
       "comment" : "General settings - toggle: in the Floating Tabs layout, choosing a tab closes the tab panel",
       "extractionState" : "extracted_with_value",
@@ -76481,6 +76769,114 @@
         }
       }
     },
+    "settings.general.fork.tabPanesAnimation.fade" : {
+      "comment" : "Floating Tabs animation option - the panes fade in with a slight drift",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fade"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabPanesAnimation.none" : {
+      "comment" : "Floating Tabs animation option - the panes appear and disappear at once",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabPanesAnimation.slide" : {
+      "comment" : "Floating Tabs animation option - the panes slide in smoothly, without a spring",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Slide"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabPanesAnimation.spring" : {
+      "comment" : "Floating Tabs animation option - the panes slide in on a spring",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Spring"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabPanesAnimation.title" : {
+      "comment" : "General settings - picker for how the Floating Tabs panes come and go",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Animation"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabPanesAnimationSpeed.faster" : {
+      "comment" : "Floating Tabs animation speed slider - label at the fast end",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Faster"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabPanesAnimationSpeed.slower" : {
+      "comment" : "Floating Tabs animation speed slider - label at the slow end",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Slower"
+          }
+        }
+      }
+    },
+    "settings.general.fork.tabPanesAnimationSpeed.title" : {
+      "comment" : "General settings - slider for how fast the Floating Tabs panes animate",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Animation speed"
+          }
+        }
+      }
+    },
+    "settings.general.fork.topBar.sectionTitle" : {
+      "comment" : "General settings - title of the section for the Comfortable layout's top bar",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Top Bar (Comfortable layout)"
+          }
+        }
+      }
+    },
     "settings.general.fork.topBarTabsScroll.description" : {
       "comment" : "General settings - description under the toggle that makes top bar tabs scroll instead of shrinking",
       "extractionState" : "extracted_with_value",
@@ -76537,6 +76933,18 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%d pt"
+          }
+        }
+      }
+    },
+    "settings.general.fork.video.sectionTitle" : {
+      "comment" : "General settings - title of the section for video playback options",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Video"
           }
         }
       }
@@ -134712,6 +135120,270 @@
         }
       }
     },
+    "tabBridge.button" : {
+      "comment" : "Send to Phone - tooltip and title of the button that sends tabs to Psi on a paired phone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Send to Phone"
+          }
+        }
+      }
+    },
+    "tabBridge.footer" : {
+      "comment" : "Send to Phone popover - footer about tabs arriving from the phone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tabs your phone sends open here in a new tab."
+          }
+        }
+      }
+    },
+    "tabBridge.pair.expires" : {
+      "comment" : "Send to Phone popover - how long the pairing code still works, as minutes:seconds",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Expires in %d:%02d"
+          }
+        }
+      }
+    },
+    "tabBridge.pair.newCode" : {
+      "comment" : "Send to Phone popover - button that shows a fresh pairing code after the last one expired",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New Code"
+          }
+        }
+      }
+    },
+    "tabBridge.pair.steps" : {
+      "comment" : "Send to Phone popover - how to pair from the phone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "On your phone, open Psi › Settings › Phi+ on your Mac, turn it on, tap Pair with Phi+ and type this code. You only pair once."
+          }
+        }
+      }
+    },
+    "tabBridge.pair.title" : {
+      "comment" : "Send to Phone popover - title while no phone is paired",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pair with Psi"
+          }
+        }
+      }
+    },
+    "tabBridge.phone.closed" : {
+      "comment" : "Send to Phone popover - the paired phone isn't connected; sent tabs wait for it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Psi isn't open. Tabs you send open when it is."
+          }
+        }
+      }
+    },
+    "tabBridge.phone.ready" : {
+      "comment" : "Send to Phone popover - the paired phone can take tabs now",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Psi is open on this Wi-Fi"
+          }
+        }
+      }
+    },
+    "tabBridge.phone.waiting" : {
+      "comment" : "Send to Phone popover - how many sent tabs are waiting for the phone; %d is how many",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%d waiting until Psi is opened on your phone"
+          }
+        }
+      }
+    },
+    "tabBridge.send.failed" : {
+      "comment" : "Send to Phone popover - sending failed because nothing is paired",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Phi+ isn't paired with a phone."
+          }
+        }
+      }
+    },
+    "tabBridge.send.incognito" : {
+      "comment" : "Send to Phone popover - why sending is off in a private window",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tabs in private windows stay on this Mac."
+          }
+        }
+      }
+    },
+    "tabBridge.send.listTitle" : {
+      "comment" : "Send to Phone popover - heading over the list of tabs to choose from",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tabs in This Space"
+          }
+        }
+      }
+    },
+    "tabBridge.send.many" : {
+      "comment" : "Send to Phone popover - button that sends the ticked tabs to the phone; %d is how many",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Send %d Tabs"
+          }
+        }
+      }
+    },
+    "tabBridge.send.noTabs" : {
+      "comment" : "Send to Phone popover - the Space has no tabs that can be sent",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No web pages open in this Space."
+          }
+        }
+      }
+    },
+    "tabBridge.send.one" : {
+      "comment" : "Send to Phone popover - button that sends the one ticked tab to the phone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Send 1 Tab"
+          }
+        }
+      }
+    },
+    "tabBridge.send.queued" : {
+      "comment" : "Send to Phone popover - the phone isn't connected, so sent tabs wait for it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "They'll open on your phone next time Psi is open, while Phi+ stays open."
+          }
+        }
+      }
+    },
+    "tabBridge.send.selectAll" : {
+      "comment" : "Send to Phone popover - ticks every tab",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Select All"
+          }
+        }
+      }
+    },
+    "tabBridge.send.selectNone" : {
+      "comment" : "Send to Phone popover - unticks every tab",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Select None"
+          }
+        }
+      }
+    },
+    "tabBridge.send.sentMany" : {
+      "comment" : "Send to Phone popover - several tabs were sent; %d is how many",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sent %d tabs to your phone"
+          }
+        }
+      }
+    },
+    "tabBridge.send.sentOne" : {
+      "comment" : "Send to Phone popover - one tab was sent",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sent to your phone"
+          }
+        }
+      }
+    },
+    "tabBridge.subtitle" : {
+      "comment" : "Send to Phone popover - subtitle under the title",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Over your Wi-Fi. No account, nothing leaves your network."
+          }
+        }
+      }
+    },
+    "tabBridge.unpair" : {
+      "comment" : "Send to Phone popover - button that forgets the paired phone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unpair"
+          }
+        }
+      }
+    },
     "tabManager.group.close" : {
       "comment" : "Floating Tabs panel - button on a tab group's column that closes the group and every tab in it",
       "extractionState" : "extracted_with_value",
@@ -134748,6 +135420,30 @@
         }
       }
     },
+    "tabManager.menu.animation" : {
+      "comment" : "Floating Tabs - right-click submenu choosing how the panes come and go",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Animation"
+          }
+        }
+      }
+    },
+    "tabManager.menu.cardView" : {
+      "comment" : "Floating Tabs - right-click menu item: tabs show as cards with previews; off, as a list like the sidebar's",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Card View"
+          }
+        }
+      }
+    },
     "tabManager.menu.closesOnChoice" : {
       "comment" : "Floating Tabs panel - right-click menu item: choosing a tab closes the panel",
       "extractionState" : "extracted_with_value",
@@ -134768,6 +135464,210 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Open from the Window's Edge"
+          }
+        }
+      }
+    },
+    "tabManager.menu.rail.autoplay" : {
+      "comment" : "Floating Tabs - rail button toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Autoplay"
+          }
+        }
+      }
+    },
+    "tabManager.menu.rail.back" : {
+      "comment" : "Floating Tabs - rail button toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Back"
+          }
+        }
+      }
+    },
+    "tabManager.menu.rail.clearAll" : {
+      "comment" : "Floating Tabs - rail button toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clear All Tabs"
+          }
+        }
+      }
+    },
+    "tabManager.menu.rail.copyLink" : {
+      "comment" : "Floating Tabs - rail button toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Copy Link"
+          }
+        }
+      }
+    },
+    "tabManager.menu.rail.downloads" : {
+      "comment" : "Floating Tabs - rail button toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Downloads"
+          }
+        }
+      }
+    },
+    "tabManager.menu.rail.extensions" : {
+      "comment" : "Floating Tabs - rail button toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions"
+          }
+        }
+      }
+    },
+    "tabManager.menu.rail.forward" : {
+      "comment" : "Floating Tabs - rail button toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Forward"
+          }
+        }
+      }
+    },
+    "tabManager.menu.rail.reader" : {
+      "comment" : "Floating Tabs - rail button toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reader View"
+          }
+        }
+      }
+    },
+    "tabManager.menu.rail.reload" : {
+      "comment" : "Floating Tabs - rail button toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reload"
+          }
+        }
+      }
+    },
+    "tabManager.menu.rail.search" : {
+      "comment" : "Floating Tabs - rail button toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Search Tabs"
+          }
+        }
+      }
+    },
+    "tabManager.menu.rail.sendToPhone" : {
+      "comment" : "Floating Tabs - rail button toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Send to Phone"
+          }
+        }
+      }
+    },
+    "tabManager.menu.rail.tidy" : {
+      "comment" : "Floating Tabs - rail button toggle",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tidy Tabs"
+          }
+        }
+      }
+    },
+    "tabManager.menu.railButtons" : {
+      "comment" : "Floating Tabs - right-click submenu choosing which buttons the rail shows",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Rail Buttons"
+          }
+        }
+      }
+    },
+    "tabManager.menu.railButtons.foot" : {
+      "comment" : "Floating Tabs - rail buttons submenu heading for the buttons at the rail's foot",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Bottom"
+          }
+        }
+      }
+    },
+    "tabManager.menu.railButtons.navigation" : {
+      "comment" : "Floating Tabs - rail buttons submenu heading for Back, Forward and Reload",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Navigation"
+          }
+        }
+      }
+    },
+    "tabManager.menu.railButtons.page" : {
+      "comment" : "Floating Tabs - rail buttons submenu heading for the current page's buttons",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Page"
+          }
+        }
+      }
+    },
+    "tabManager.menu.settings" : {
+      "comment" : "Floating Tabs - right-click menu item that opens Settings at the Floating Tabs section",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Floating Tabs Settings…"
           }
         }
       }
@@ -138927,6 +139827,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "網址"
+          }
+        }
+      }
+    },
+    "app.fileMenu.sendToPhone" : {
+      "comment" : "File menu - opens the Send to Phone popover",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Send to Phone…"
           }
         }
       }

@@ -297,6 +297,54 @@ struct ForkFloatingTabsSettingsSection: View {
     }
 }
 
+/// Settings → General: sending tabs to and from Psi on a phone
+/// (`ForkTabBridge`).
+struct ForkSendToPhoneSettingsSection: View {
+    @AppStorage(ForkSettings.Key.showsSendToPhoneButton) private var showsButton = true
+    @ObservedObject private var bridge = ForkTabBridge.shared
+
+    var body: some View {
+        GeneralSectionView(title: NSLocalizedString("settings.general.fork.tabBridge.sectionTitle", value: "Send to Phone",
+            comment: "General settings - title of the section for sending tabs to and from Psi on a phone")) {
+            GeneralContainerView {
+                ForkToggleRow(
+                    title: NSLocalizedString("settings.general.fork.tabBridge.button.title", value: "Show the Send to Phone button",
+                        comment: "General settings - toggle: show the button that sends tabs to Psi on a phone"),
+                    description: NSLocalizedString("settings.general.fork.tabBridge.button.description", value: "In the address bar, the top bar and the Floating Tabs rail. File › Send to Phone works either way. Tabs travel over your Wi-Fi only, never through a server.",
+                        comment: "General settings - description under the Send to Phone button toggle"),
+                    isOn: $showsButton)
+                Divider()
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(bridge.pairedPhone.map { String(format: NSLocalizedString("settings.general.fork.tabBridge.paired", value: "Paired with %@",
+                            comment: "General settings - the phone Phi+ is paired with; %@ is its name"), $0) }
+                             ?? NSLocalizedString("settings.general.fork.tabBridge.notPaired", value: "No phone paired",
+                                comment: "General settings - no phone is paired for Send to Phone"))
+                            .font(.system(size: 13))
+                            .themedForeground(.textPrimary)
+                        Text(bridge.pairedPhone == nil
+                             ? NSLocalizedString("settings.general.fork.tabBridge.pairHint", value: "Click the Send to Phone button, or choose File › Send to Phone, to show a code for Psi.",
+                                comment: "General settings - how to pair a phone")
+                             : NSLocalizedString("settings.general.fork.tabBridge.receiveHint", value: "Tabs Psi sends open here in a new tab while Phi+ is open.",
+                                comment: "General settings - what happens to tabs the paired phone sends"))
+                            .font(.system(size: 11))
+                            .themedForeground(.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 12)
+                    if bridge.pairedPhone != nil {
+                        Button(NSLocalizedString("settings.general.fork.tabBridge.unpair", value: "Unpair",
+                            comment: "General settings - button that forgets the paired phone")) { bridge.unpair() }
+                            .controlSize(.small)
+                    }
+                }
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
 /// Settings → General: video playback in pages.
 struct ForkVideoSettingsSection: View {
     var body: some View {
@@ -323,6 +371,7 @@ struct ForkRailButtonsRow: View {
     @AppStorage(ForkSettings.Key.tabCardsShowsExtensions) private var extensions = true
     @AppStorage(ForkSettings.Key.tabCardsShowsSearch) private var search = true
     @AppStorage(ForkSettings.Key.tabCardsShowsDownloads) private var downloads = true
+    @AppStorage(ForkSettings.Key.showsSendToPhoneButton) private var sendToPhone = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -346,6 +395,7 @@ struct ForkRailButtonsRow: View {
                 check(NSLocalizedString("settings.general.fork.railButtons.autoplay", value: "Autoplay", comment: "Floating Tabs rail button"), $autoplay)
                 check(NSLocalizedString("settings.general.fork.railButtons.extensions", value: "Extensions", comment: "Floating Tabs rail button"), $extensions)
                 check(NSLocalizedString("settings.general.fork.railButtons.downloads", value: "Downloads", comment: "Floating Tabs rail button"), $downloads)
+                check(NSLocalizedString("settings.general.fork.railButtons.sendToPhone", value: "Send to Phone", comment: "Floating Tabs rail button"), $sendToPhone)
             }
         }
         .padding(.vertical, 12)

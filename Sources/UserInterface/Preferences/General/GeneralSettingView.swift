@@ -56,6 +56,7 @@ struct GeneralSettingView: View {
                 ForkFloatingTabsSettingsSection()
                 BrowsingSectionView()
                 ForkVideoSettingsSection()
+                ForkSendToPhoneSettingsSection()
                 ForkAutoplaySettingsSection()
                     .id(ForkAutoplay.settingsAnchor)
                 ForkSelectionTranslateSettingsSection()

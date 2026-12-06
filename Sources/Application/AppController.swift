@@ -263,6 +263,8 @@ import PostHog
         forkAddressBarShortcutRegistrar.start(enabled: ForkSettings.addressBarGlobalShortcutEnabled)
         // Fork: listen for Thunderbird early, so the Gmail card's inbox is ready.
         if ForkSettings.gmailCardSource == .thunderbird { ForkThunderbirdMail.shared.start() }
+        // Fork: once paired, listen for tabs Psi sends from the phone.
+        ForkTabBridge.shared.start()
         
         if permitsSentinelLaunch,
            ApplicationState.shared.isAuthenticated {

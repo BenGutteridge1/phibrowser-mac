@@ -173,6 +173,12 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_phiplus-bridge._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Phi+ lets Psi on your phone find it over your Wi-Fi, to send tabs back and forth.</string>
 	<key>NSAppleScriptEnabled</key>
 	<true/>
 	<key>NSRequiresAquaSystemAppearance</key>
