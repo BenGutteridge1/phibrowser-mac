@@ -645,6 +645,13 @@ always-true rules:
   passes run in parallel. Each call claims its own tab; the LAST one to
   finish stays the current tab, so `switchTab` to a specific tab before
   acting on it.
+- Keep the tab count small: every agent tab stays fully awake (the hidden
+  window keeps them visible so it can paint), so each holds a whole renderer
+  — about 30 left open ran an 8 GB Mac out of memory. `closeTab()` a page once
+  you've read what you need. Past 6 tabs (`PHI_AGENT_MAX_TABS`), `openTab`
+  closes the least recently used ones from earlier rounds (never the current
+  tab or ones opened this round); `switchTab` to one of those says so —
+  reopen it with `openTab(url)`.
 - If `pageInfo()` returns `{dialog: ...}`, page JS is blocked — call
   `handleDialog(true|false)` before anything else. This holds ACROSS rounds:
   a native dialog (e.g. a beforeunload "Leave page?" prompt) blocks the

@@ -1631,7 +1631,14 @@ async function attachTabNow(targetId) {
  *  user's screen — and their window focus — are never touched. */
 export async function switchTab(targetId) {
   await guardAgentControl()
+  const task = currentContext()?.kind === 'user' ? null : currentTaskOrNull()
+  const trimmed = task && (readSessionState(task.taskId).trimmedTabs || {})[targetId]
+  if (trimmed) {
+    throw new Error(`switchTab: that tab (${shortUrl(trimmed)}) was closed to save memory — ` +
+                    `an agent Space keeps at most ${MAX_AGENT_TABS} tabs. Reopen it with openTab(url).`)
+  }
   await attachTab(targetId)  // attachTab activates the target (agent windows only)
+  if (task) touchAgentTab(task, targetId)
   const info = await pageInfo()
   logAction('switch tab', info && info.url ? shortUrl(info.url) : undefined)
   return info
@@ -1652,6 +1659,48 @@ const BLANK_TAB_URLS = new Set([
   'chrome://newtab/',
   'chrome://new-tab-page/',
 ])
+
+// Every agent-Space tab stays awake — the app keeps them force-visible so a
+// hidden window can still paint — so each one holds a full renderer however
+// long it sits unused. A task that opens a tab per page and never closes
+// them ran an 8 GB Mac out of memory at ~30 tabs. openTab therefore closes
+// the least recently used tabs beyond this many (never the current one, nor
+// one opened this round). PHI_AGENT_MAX_TABS overrides it.
+const MAX_AGENT_TABS = Math.max(2, Number(process.env.PHI_AGENT_MAX_TABS) || 6)
+
+function currentTaskOrNull() {
+  try { return requireTask() } catch { return null }
+}
+
+function touchAgentTab(task, targetId) {
+  const tabUse = readSessionState(task.taskId).tabUse || {}
+  tabUse[targetId] = Date.now()
+  writeSessionState(task.taskId, { tabUse })
+}
+
+async function trimAgentTabs(task, keep) {
+  const session = readSessionState(task.taskId)
+  const tabUse = session.tabUse || {}
+  tabUse[keep] = Date.now()
+  const tabs = await listTabs()
+  const live = new Set(tabs.map((t) => t.targetId))
+  for (const id of Object.keys(tabUse)) if (!live.has(id)) delete tabUse[id]
+  const closable = tabs
+    .filter((t) => t.targetId !== keep && t.targetId !== state.targetId && !claimedTabs.has(t.targetId))
+    .sort((a, b) => (tabUse[a.targetId] || 0) - (tabUse[b.targetId] || 0))
+  const trimmedTabs = session.trimmedTabs || {}
+  const client = await cdpClient()
+  for (const tab of closable.slice(0, Math.max(0, tabs.length - MAX_AGENT_TABS))) {
+    try {
+      await client.send('Target.closeTarget', { targetId: tab.targetId })
+      state.viewportByTarget.delete(tab.targetId)
+      delete tabUse[tab.targetId]
+      trimmedTabs[tab.targetId] = tab.url
+      logAction('close old tab', shortUrl(tab.url))
+    } catch {}
+  }
+  writeSessionState(task.taskId, { tabUse, trimmedTabs })
+}
 
 // Tabs already adopted by an openTab call this round. Concurrent opens
 // (Promise.all(openTab × N)) are supported, so each call must claim its tab —
@@ -1761,6 +1810,7 @@ export async function openTab(url, { acceptCookies = true, reuseBlank = true } =
       await prepareTab(client, blank.targetId, { navigateTo: url, acceptCookies })
       await guardAgentControl()  // honor a takeover that landed mid-load
       await attachTab(blank.targetId)
+      touchAgentTab(task, blank.targetId)
       return { targetId: blank.targetId, windowId: task.windowId, reused: true }
     }
   }
@@ -1786,6 +1836,7 @@ export async function openTab(url, { acceptCookies = true, reuseBlank = true } =
       await prepareTab(client, targetId, { acceptCookies })
       await guardAgentControl()  // honor a takeover that landed mid-load
       await attachTab(targetId)
+      await trimAgentTabs(task, targetId).catch(() => {})
       return { targetId, windowId: win.windowId }
     }
     await wait(0.25)

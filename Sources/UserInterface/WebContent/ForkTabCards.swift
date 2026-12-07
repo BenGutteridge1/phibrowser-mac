@@ -1275,12 +1275,28 @@ struct ForkRailDownloadButton: View {
 struct ForkRailSpacesView: View {
     @ObservedObject var manager: SpaceManager
     @ObservedObject var slot: SpaceWindowSlot
+    @ObservedObject private var agents: AgentSpaceManager = .shared
     let usesDots: Bool
     let onOpen: (Bool) -> Void
     @State private var hoveredId: String?
     @State private var isOpen = false
 
     static func rowHeight(usesDots: Bool) -> CGFloat { usesDots ? 18 : 34 }
+
+    @ViewBuilder
+    private func agentIcon(_ badge: AgentDriverBadge, size: CGFloat) -> some View {
+        Group {
+            if let asset = badge.assetName {
+                // Brand assets carry padding around their ink.
+                Image(asset).renderingMode(.template).resizable().scaledToFit()
+                    .frame(width: size / AgentDriverBadge.assetInkRatio, height: size / AgentDriverBadge.assetInkRatio)
+            } else {
+                Image(systemName: badge.symbol).resizable().scaledToFit()
+                    .frame(width: size, height: size)
+            }
+        }
+        .foregroundStyle(Color.primary)
+    }
     static let plusHeight: CGFloat = 28
     /// The "+" and the gap above it.
     static let plusRoom: CGFloat = plusHeight + 2
@@ -1305,7 +1321,18 @@ struct ForkRailSpacesView: View {
                     slot.activate(spaceId: space.spaceId, userInitiated: true)
                 } label: {
                     Group {
-                        if usesDots {
+                        if let task = agents.tasksBySpaceId[space.spaceId] {
+                            // An agent at work: its logo, as the sidebar's Space
+                            // strip shows it, over the Space's stored robot.
+                            agentIcon(AgentDriverBadge.make(agentName: task.agentName, origin: task.origin),
+                                      size: usesDots ? 12 : 16)
+                                .opacity(usesDots && !isActive && hoveredId != space.spaceId ? 0.6 : 1)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(Color.primary.opacity(usesDots ? 0 : (isActive ? 0.13 : (hoveredId == space.spaceId ? 0.07 : 0))))
+                                        .frame(width: 32, height: 32)
+                                )
+                        } else if usesDots {
                             Circle()
                                 .fill(Color.primary.opacity(isActive ? 0.9 : (hoveredId == space.spaceId ? 0.55 : 0.3)))
                                 .frame(width: isActive ? 8 : 7, height: isActive ? 8 : 7)
