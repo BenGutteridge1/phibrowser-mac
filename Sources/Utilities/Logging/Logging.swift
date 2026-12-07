@@ -127,8 +127,11 @@ public func setupLogging() {
     fileLogger.maximumFileSize = 5 * 1024 * 1024
     fileLogger.logFormatter = PhiLogFormatter()
 #if DEBUG
-    DDLog.add(fileLogger, with: .all)
-    DDLog.add(consoleLogger, with: .all)
+    // Fork: Phi+ builds with DEBUG for its developer menus, not for debug
+    // logging; debug messages are written only with verbose logging on.
+    let level: DDLogLevel = phiVerboseLogging ? .all : .info
+    DDLog.add(fileLogger, with: level)
+    DDLog.add(consoleLogger, with: level)
 #else
     DDLog.add(fileLogger, with: .info)
     DDLog.add(consoleLogger, with: .info)
@@ -166,11 +169,21 @@ public func AppLogWarn(_ logText: @autoclosure() -> String, file: StaticString =
     DDLogWarn("\(logText())", file: file, function: function, line: line)
 }
 
+/// Fork: whether debug and verbose messages are logged, read once at launch.
+/// No logger takes them otherwise (both run at `.info`), but CocoaLumberjack
+/// only learns that after the message is built and queued, and many sit on
+/// hot paths (tab rows, favicons, tab switches). Turn on with
+/// `defaults write com.bengutteridge.phiplus PhiVerboseLogging -bool YES`
+/// and relaunch.
+let phiVerboseLogging: Bool = UserDefaults.standard.bool(forKey: "PhiVerboseLogging")
+
 public func AppLogDebug(_ logText: @autoclosure() -> String, file: StaticString = #file, function: StaticString = #function, line: UInt = #line) {
+    guard phiVerboseLogging else { return }
     DDLogDebug("\(logText())", file: file, function: function, line: line)
 }
 
 public func AppLogVerbose(_ logText: @autoclosure() -> String, file: StaticString = #file, function: StaticString = #function, line: UInt = #line) {
+    guard phiVerboseLogging else { return }
     DDLogVerbose("\(logText())", file: file, function: function, line: line)
 }
 

@@ -241,6 +241,19 @@ final class SpacesStripGeometry: ObservableObject {
 /// Per-Space actions (rename / icon / theme / URL rules / delete) live on
 /// each popover row's context menu — the picker is also the place to edit
 /// existing Spaces, so the user never has to leave it once it's open.
+/// The rule splitting the user-Space and agent-Space groups, shared by the
+/// sidebar strip (a vertical rule between pips) and the Floating Tabs rail (a
+/// horizontal rule between rows). Same colour and weight in both.
+struct SpacesAgentGroupRule: View {
+    let isVertical: Bool
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 0.5, style: .continuous)
+            .fill(Color(nsColor: .separatorColor))
+            .frame(width: isVertical ? 1 : 14, height: isVertical ? 14 : 1)
+    }
+}
+
 struct SpacesStripView: View {
     @ObservedObject var manager: SpaceManager
     /// Per-window slot driving the active-Space highlight and the destination
@@ -1191,9 +1204,7 @@ struct SpacesStripView: View {
     /// arithmetic (`visiblePipCount`, viewport offsets, wheel steps) is
     /// untouched.
     private var agentGroupDivider: some View {
-        RoundedRectangle(cornerRadius: 0.5, style: .continuous)
-            .fill(Color(nsColor: .separatorColor))
-            .frame(width: 1, height: 14)
+        SpacesAgentGroupRule(isVertical: true)
             .offset(x: Self.agentGroupDividerOffset)
             .allowsHitTesting(false)
     }

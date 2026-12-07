@@ -677,7 +677,7 @@ final class FloatingSidebarHostViewController: NSViewController {
         }
     }
 
-    private var glassRadiusTimer: Timer?
+    private var glassRadiusTimer: ForkFrameTicker?
 
     /// Docked, the presented rows sit inset by the glass's overhang on the
     /// window's sides, so they cover the column exactly. At rest they fill
@@ -753,22 +753,22 @@ final class FloatingSidebarHostViewController: NSViewController {
         let start = glass.cornerRadius
         guard start != target else { return }
         let began = CACurrentMediaTime()
-        let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self, weak glass] timer in
+        // Stepped at each frame's presentation time, as the layers' own
+        // animations are, so the edge keeps pace with the panel.
+        glassRadiusTimer = ForkFrameTicker.start(for: glass) { [weak self, weak glass] ticker in
             MainActor.assumeIsolated {
                 guard let glass else {
-                    timer.invalidate()
+                    ticker.invalidate()
                     return
                 }
-                let progress = min(1, (CACurrentMediaTime() - began) / duration)
+                let progress = duration > 0 ? min(1, max(0, (ticker.timestamp - began) / duration)) : 1
                 let eased = 1 - (1 - progress) * (1 - progress)
                 glass.cornerRadius = start + (target - start) * eased
                 guard progress >= 1 else { return }
-                timer.invalidate()
+                ticker.invalidate()
                 self?.glassRadiusTimer = nil
             }
         }
-        RunLoop.main.add(timer, forMode: .common)
-        glassRadiusTimer = timer
     }
 
     /// `layer` as it is now. A layer in motion is where its animation shows

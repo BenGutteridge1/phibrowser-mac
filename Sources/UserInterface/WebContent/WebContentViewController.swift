@@ -449,7 +449,35 @@ class WebContentViewController: NSViewController {
     private var splitCrashData: [Int: CrashPageData] = [:]
 
     // MARK: - Agent Animation Overlay
-    private lazy var agentAnimationOverlay: EdgeFogOverlayView = {
+    /// Fork: the overlays below are built the first time an agent needs them.
+    /// Every tab has one of these controllers, and the checks that ask
+    /// whether an overlay is up read these optionals, so a tab no agent ever
+    /// touches builds neither.
+    private var agentAnimationOverlayIfLoaded: EdgeFogOverlayView?
+    private var agentSpaceOverlayIfLoaded: AgentSpaceOverlayView?
+    /// Held for an operating mask built later (see `agentAnimationOverlay`).
+    private var agentAnimationOverlayCornerRadius: CGFloat?
+    private var agentAnimationOverlayHugsPanelCorners = false
+
+    private var agentAnimationOverlay: EdgeFogOverlayView {
+        if let overlay = agentAnimationOverlayIfLoaded { return overlay }
+        let overlay = makeAgentAnimationOverlay()
+        if let radius = agentAnimationOverlayCornerRadius {
+            overlay.panelCornerRadius = radius
+        }
+        overlay.hugsPanelCorners = agentAnimationOverlayHugsPanelCorners
+        agentAnimationOverlayIfLoaded = overlay
+        return overlay
+    }
+
+    private var agentSpaceOverlay: AgentSpaceOverlayView {
+        if let overlay = agentSpaceOverlayIfLoaded { return overlay }
+        let overlay = makeAgentSpaceOverlay()
+        agentSpaceOverlayIfLoaded = overlay
+        return overlay
+    }
+
+    private func makeAgentAnimationOverlay() -> EdgeFogOverlayView {
         let overlay = EdgeFogOverlayView()
         overlay.alphaValue = 0
         // The overlay owns its corner geometry: it matches the content panel's
@@ -459,13 +487,13 @@ class WebContentViewController: NSViewController {
             return self.shouldPassThroughAgentAnimationOverlayHit(at: point, in: overlay)
         }
         return overlay
-    }()
+    }
 
     // MARK: - Agent Space Overlay
     /// Native overlay for agent Spaces (cursor + control pill + watch-mode
     /// input interception). Mounted above the web content whenever this
     /// window's Space has a live agent task, and torn down when the task ends.
-    private lazy var agentSpaceOverlay: AgentSpaceOverlayView = {
+    private func makeAgentSpaceOverlay() -> AgentSpaceOverlayView {
         let overlay = AgentSpaceOverlayView()
         overlay.onTakeControl = { [weak self] in
             // A tab in the user's own Space is masked per TAB, from browser
@@ -503,7 +531,7 @@ class WebContentViewController: NSViewController {
                 taskId: task.taskId, success: true, keep: true)
         }
         return overlay
-    }()
+    }
 
     // MARK: - AI Chat Split View
     /// Split-view container that owns the rounded background and spacing.
@@ -723,7 +751,7 @@ class WebContentViewController: NSViewController {
             return
         }
 
-        if agentAnimationOverlay.superview != nil {
+        if agentAnimationOverlayIfLoaded?.superview != nil {
             view.window?.makeFirstResponder(agentAnimationOverlay)
             return
         }
@@ -863,7 +891,15 @@ class WebContentViewController: NSViewController {
             }
             .store(in: &cancellables)
 
+        // Fork: every tab in every window has one of these controllers, so
+        // agent traffic is narrowed to this controller's Space before the hop
+        // to the next main-queue turn (the manager publishes on the main
+        // actor). A task change elsewhere passes only while this tab is
+        // driven from the user's Space, whose pill reads the drive roster.
         AgentSpaceManager.shared.$tasksBySpaceId
+            .filter { [weak self] tasks in
+                MainActor.assumeIsolated { self?.agentTasksConcernThisTab(tasks) ?? false }
+            }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] tasks in
                 self?.updateAgentSpaceOverlay(tasks: tasks)
@@ -872,6 +908,9 @@ class WebContentViewController: NSViewController {
         updateAgentSpaceOverlay()
 
         AgentSpaceManager.shared.effectRequested
+            .filter { [weak self] effect in
+                MainActor.assumeIsolated { self?.browserState?.spaceId == effect.spaceId }
+            }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] effect in
                 self?.playAgentSpaceEffect(effect)
@@ -879,6 +918,9 @@ class WebContentViewController: NSViewController {
             .store(in: &cancellables)
 
         AgentSpaceManager.shared.cursorMoved
+            .filter { [weak self] cursor in
+                MainActor.assumeIsolated { self?.browserState?.spaceId == cursor.spaceId }
+            }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] cursor in
                 self?.moveAgentSpaceCursor(cursor)
@@ -1038,7 +1080,8 @@ class WebContentViewController: NSViewController {
         splitViewTrailingBottomConstraint?.update(inset: contentLayout.edgeSpacing)
         splitViewContainer.layer?.cornerRadius = contentLayout.containerCornerRadius
         leftContainerView.layer?.cornerRadius = contentLayout.innerCornerRadius
-        agentAnimationOverlay.panelCornerRadius = contentLayout.innerCornerRadius
+        agentAnimationOverlayCornerRadius = contentLayout.innerCornerRadius
+        agentAnimationOverlayIfLoaded?.panelCornerRadius = contentLayout.innerCornerRadius
         currentSplitHost?.squaresCorners = contentLayout.squaresCorners
         splitPreviewHost?.squaresCorners = contentLayout.squaresCorners
         // Only a card that meets the sidebar casts the edge shadow, and not
@@ -1068,10 +1111,10 @@ class WebContentViewController: NSViewController {
         guard let themeContext = browserState?.themeContext else { return }
         let theme = themeContext.currentTheme
         let appearance = themeContext.currentAppearance
-        if agentSpaceOverlay.superview != nil {
+        if agentSpaceOverlayIfLoaded?.superview != nil {
             agentSpaceOverlay.applyTheme(theme, appearance: appearance)
         }
-        if agentAnimationOverlay.superview != nil {
+        if agentAnimationOverlayIfLoaded?.superview != nil {
             agentAnimationOverlay.applyTheme(theme, appearance: appearance)
         }
     }
@@ -3531,7 +3574,8 @@ class WebContentViewController: NSViewController {
         // The operating mask's lit ring rounds its corners more than the panel
         // while the page fills the frame; a separated card shows its own
         // corners, which the ring must follow exactly.
-        agentAnimationOverlay.hugsPanelCorners = shouldSeparatePageCard
+        agentAnimationOverlayHugsPanelCorners = shouldSeparatePageCard
+        agentAnimationOverlayIfLoaded?.hugsPanelCorners = shouldSeparatePageCard
 
         // With the panel docked, splitViewContainer's right edge is an
         // interior boundary meeting the panel's frame fill mid-frame, not
@@ -3929,6 +3973,23 @@ class WebContentViewController: NSViewController {
 
     // MARK: - Agent Space Overlay mounting
 
+    /// The task this controller's Space had at the last publish it let through
+    /// (see the `$tasksBySpaceId` subscription).
+    private var lastPublishedAgentTask: AgentTask?
+
+    /// Whether a publish of every Space's agent tasks can change this tab's
+    /// overlay: its own Space's task changed, or the tab is one a client
+    /// drives in the user's Space.
+    private func agentTasksConcernThisTab(_ tasks: [String: AgentTask]) -> Bool {
+        guard let spaceId = browserState?.spaceId else { return false }
+        let task = tasks[spaceId]
+        defer { lastPublishedAgentTask = task }
+        if task != lastPublishedAgentTask { return true }
+        guard task == nil, let tabId = associatedTab?.guid else { return false }
+        return AgentUserSpaceDriveRegistry.shared.record(forTabId: tabId) != nil
+            || agentSpaceOverlayIfLoaded?.superview != nil
+    }
+
     private func updateAgentSpaceOverlay(tasks: [String: AgentTask]? = nil) {
         guard let spaceId = browserState?.spaceId else { return }
         guard let task = (tasks ?? AgentSpaceManager.shared.tasksBySpaceId)[spaceId] else {
@@ -3952,7 +4013,7 @@ class WebContentViewController: NSViewController {
     /// moves; the pill and the rest of the task display are untouched.
     private func moveAgentSpaceCursor(_ cursor: AgentCursorUpdate) {
         guard let spaceId = browserState?.spaceId, spaceId == cursor.spaceId,
-              agentSpaceOverlay.superview != nil else { return }
+              agentSpaceOverlayIfLoaded?.superview != nil else { return }
         agentSpaceOverlay.moveCursor(to: convertAgentCursorPoint(cursor.point))
     }
 
@@ -4022,7 +4083,7 @@ class WebContentViewController: NSViewController {
     }
 
     private func hideAgentSpaceOverlay() {
-        guard agentSpaceOverlay.superview != nil else { return }
+        guard agentSpaceOverlayIfLoaded?.superview != nil else { return }
         agentSpaceOverlay.removeFromSuperview()
     }
 
@@ -4041,7 +4102,7 @@ class WebContentViewController: NSViewController {
     /// task's last cursor position.
     private func playAgentSpaceEffect(_ effect: AgentEffect) {
         guard let spaceId = browserState?.spaceId, spaceId == effect.spaceId,
-              agentSpaceOverlay.superview != nil else { return }
+              agentSpaceOverlayIfLoaded?.superview != nil else { return }
         guard let raw = effect.point
                 ?? AgentSpaceManager.shared.cursorBySpaceId[spaceId] else { return }
         agentSpaceOverlay.playEffect(
@@ -4090,8 +4151,8 @@ class WebContentViewController: NSViewController {
     /// mount paths rather than assumed from mount order. `relativeTo` names the
     /// mask explicitly: ordering against `nil` is not reliably honored.
     private func raiseAgentSpaceOverlayAboveMask() {
-        guard agentSpaceOverlay.superview != nil,
-              agentAnimationOverlay.superview != nil else { return }
+        guard agentSpaceOverlayIfLoaded?.superview != nil,
+              agentAnimationOverlayIfLoaded?.superview != nil else { return }
         leftContainerView.addSubview(
             agentSpaceOverlay, positioned: .above, relativeTo: agentAnimationOverlay)
     }
@@ -4100,7 +4161,7 @@ class WebContentViewController: NSViewController {
         // The control pill sits above the mask and stays live in every layout
         // mode — it is the only way to take control back, so the mask must
         // never claim its input or its cursor.
-        if agentSpaceOverlay.superview != nil,
+        if agentSpaceOverlayIfLoaded?.superview != nil,
            agentSpaceOverlay.containsControlPill(at: point, from: overlay) {
             return true
         }
@@ -4111,7 +4172,7 @@ class WebContentViewController: NSViewController {
     }
 
     private func hideAgentAnimationOverlay() {
-        guard agentAnimationOverlay.superview != nil else { return }
+        guard agentAnimationOverlayIfLoaded?.superview != nil else { return }
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.3
             self.agentAnimationOverlay.animator().alphaValue = 0

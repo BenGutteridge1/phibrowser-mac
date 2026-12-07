@@ -9719,7 +9719,7 @@ final class SpaceWindowSlot: ObservableObject {
     /// background color ramps source -> target while the band slides. The
     /// leaving window's theme is restored once the swap completes (it stays
     /// the source Space's window and must look correct when next activated).
-    private var themeRampTimer: Timer?
+    private var themeRampTimer: ForkFrameTicker?
 
     /// True while a Space-switch animation is mid-flight — the horizontal
     /// window slide (`isAnimatingWindowSlide`) or the vertical sidebar push-in
@@ -11806,7 +11806,7 @@ final class SpaceWindowSlot: ObservableObject {
         private var swipeDistance: CGFloat = 0
         private var swipeReady = false
         private var swipeSettling = false
-        private var swipeTimer: Timer?
+        private var swipeTimer: ForkFrameTicker?
         private var swipeObservers: [NSObjectProtocol] = []
         private var swipeAppearances: [(view: NSView, appearance: NSAppearance?)] = []
         private weak var swipeStrip: SpacesStripHostingView?
@@ -11949,17 +11949,16 @@ final class SpaceWindowSlot: ObservableObject {
                 return
             }
             let start = CACurrentMediaTime()
-            let timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] timer in
-                guard let self, !self.finished else { timer.invalidate(); return }
-                let t = min(1, (CACurrentMediaTime() - start) / seconds)
+            // Fork: stepped once per display refresh (see `ForkFrameTicker`).
+            swipeTimer = ForkFrameTicker.start(for: slot?.shell?.window.contentView) { [weak self] ticker in
+                guard let self, !self.finished else { ticker.invalidate(); return }
+                let t = min(1, max(0, (ticker.timestamp - start) / seconds))
                 let eased = CGFloat(1 - pow(1 - t, 3))
                 self.swipeProgress = initial + (destination - initial) * eased
                 self.swipeDistance = initialDistance * (1 - eased)
                 self.applySwipeProgress()
                 if t >= 1 { self.finishInteractive(commit: completes) }
             }
-            swipeTimer = timer
-            RunLoop.main.add(timer, forMode: .common)
         }
 
         func cancelInteractive() {
@@ -12615,9 +12614,12 @@ final class SpaceWindowSlot: ObservableObject {
         context.mirrorsSharedTheme = false
         let start = CACurrentMediaTime()
         var lastProgress = 0.0
-        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak context] t in
+        // Fork: stepped once per display refresh (see `ForkFrameTicker`); a
+        // 60 Hz timer drifted against the display, so some frames repainted
+        // the theme twice and others not at all.
+        themeRampTimer = ForkFrameTicker.start(for: shell?.window.contentView) { [weak context] t in
             guard let context else { t.invalidate(); return }
-            var progress = min(1.0, (CACurrentMediaTime() - start) / duration)
+            var progress = min(1.0, max(0, (t.timestamp - start) / duration))
             if clampCatchUpStep, progress - lastProgress > 0.35 {
                 progress = lastProgress + 0.35
             }
@@ -12628,8 +12630,6 @@ final class SpaceWindowSlot: ObservableObject {
             context.setTheme(Self.interpolatedTheme(from: from, to: to, progress: eased))
             if progress >= 1.0 { t.invalidate() }
         }
-        RunLoop.main.add(timer, forMode: .common)
-        themeRampTimer = timer
     }
 
     /// Builds a theme whose palette is `from` blended toward `to` by

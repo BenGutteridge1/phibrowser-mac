@@ -91,6 +91,10 @@ struct AgentTask {
     var heldPageArea: CGSize? = nil
 }
 
+/// Fork: lets a tab's content controller skip task publishes that leave its
+/// own Space's task unchanged.
+extension AgentTask: Equatable {}
+
 /// Presentation for "which code agent drives this Space": an icon plus a short
 /// label, derived from the task's resolved driver identity. `assetName` is a
 /// bundled brand icon (template imageset under Assets ▸ agents) when the agent
@@ -350,6 +354,9 @@ final class AgentSpaceManager: ObservableObject {
     }
 
     @Published private(set) var tasksBySpaceId: [String: AgentTask] = [:]
+    /// Keep-alive deadlines refreshed since each task was recorded, by taskId
+    /// (see `touchKeepAlive`).
+    private var touchedKeepAliveDeadlines: [String: Date] = [:]
 
     /// Transient input-mirror effects (click ripple, typing pulse, scroll
     /// hint) streamed straight to the overlay mounters — see `AgentEffect`.
@@ -430,20 +437,31 @@ final class AgentSpaceManager: ObservableObject {
     /// Refreshes `taskId`'s expiry. A plain control message never SHORTENS a
     /// window an explicit ping bought (`max` with the current deadline); an
     /// explicit `ttlSeconds` is authoritative in both directions.
+    ///
+    /// Fork: the refreshed deadline is kept in `touchedKeepAliveDeadlines`,
+    /// outside the published `tasksBySpaceId`. Every control message touches
+    /// it, and writing it into the task republished every task to each tab's
+    /// overlay check, the Space switchers and the console, none of which show
+    /// it. Read the deadline with `keepAliveDeadline(of:)`.
     func touchKeepAlive(taskId: String, ttlSeconds: TimeInterval? = nil) {
         guard let spaceId = spaceIdByTaskId[taskId],
-              var task = tasksBySpaceId[spaceId] else { return }
+              let task = tasksBySpaceId[spaceId] else { return }
         // Persistent tasks never expire — even an explicit ping must not arm
         // a deadline on one (its deadline stays .distantFuture for life).
         guard !task.persistent else { return }
         if let ttl = ttlSeconds {
             let clamped = min(max(ttl, 1), Self.maxKeepAliveTTL)
-            task.keepAliveDeadline = Date().addingTimeInterval(clamped)
+            touchedKeepAliveDeadlines[taskId] = Date().addingTimeInterval(clamped)
         } else {
-            task.keepAliveDeadline = max(task.keepAliveDeadline,
-                                         Date().addingTimeInterval(Self.defaultKeepAliveTTL))
+            touchedKeepAliveDeadlines[taskId] = max(keepAliveDeadline(of: task),
+                                                    Date().addingTimeInterval(Self.defaultKeepAliveTTL))
         }
-        tasksBySpaceId[spaceId] = task
+    }
+
+    /// When `task` expires if its driver stays silent: the latest
+    /// `touchKeepAlive`, or the deadline the task was recorded with.
+    func keepAliveDeadline(of task: AgentTask) -> Date {
+        touchedKeepAliveDeadlines[task.taskId] ?? task.keepAliveDeadline
     }
 
     func ensureKeepAliveSweep() {
@@ -469,7 +487,7 @@ final class AgentSpaceManager: ObservableObject {
         let now = Date()
         let expired = tasksBySpaceId.values.filter {
             $0.origin == .cdp && $0.ownership == .agent && !$0.persistent
-                && $0.keepAliveDeadline < now
+                && keepAliveDeadline(of: $0) < now
         }
         for task in expired {
             AppLogInfo("[AgentSpace] task \(task.taskId) expired — no agent activity, auto-closing its Space")
@@ -749,6 +767,7 @@ final class AgentSpaceManager: ObservableObject {
             agentName: agentName
         )
         spaceIdByTaskId[taskId] = spaceId
+        touchedKeepAliveDeadlines[taskId] = nil
         ensureKeepAliveSweep()
         beginTranscript(taskId: taskId, spaceName: Self.agentSpaceName(number))
         PostHogSDK.shared.capture("agent_task_started", properties: [
@@ -876,6 +895,7 @@ final class AgentSpaceManager: ObservableObject {
                 agentName: agentName
             )
             spaceIdByTaskId[taskId] = spaceId
+            touchedKeepAliveDeadlines[taskId] = nil
             ensureKeepAliveSweep()
             beginTranscript(taskId: taskId, spaceName: taskId)
             PostHogSDK.shared.capture("agent_task_started", properties: [
@@ -1361,6 +1381,7 @@ final class AgentSpaceManager: ObservableObject {
                 // driver that dies mid-round for up to 30 minutes. Persistent
                 // tasks never expire — their deadline stays .distantFuture.
                 task.keepAliveDeadline = Date().addingTimeInterval(Self.defaultKeepAliveTTL)
+                touchedKeepAliveDeadlines[taskId] = nil
             }
             tasksBySpaceId[spaceId] = task
             // Both edges matter to autoview: running → surface it; idle → the

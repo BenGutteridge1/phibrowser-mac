@@ -24,7 +24,7 @@ final class SidebarMediaHostingView: ThemedHostingView {
     var mediaSurface: SidebarMediaController.Surface = .docked {
         didSet { if oldValue != mediaSurface { cancelMediaSwipe() } }
     }
-    private var heightAnimationTimer: Timer?
+    private var heightAnimationTimer: ForkFrameTicker?
     private let swipeTracker = SpaceSwipeTracker()
     private var swipeItem: SidebarMediaController.Item?
     private var swipeMonitor: Any?
@@ -52,11 +52,11 @@ final class SidebarMediaHostingView: ThemedHostingView {
             update(height)
             return
         }
-        let start = ProcessInfo.processInfo.systemUptime
-        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] timer in
+        let start = CACurrentMediaTime()
+        heightAnimationTimer = ForkFrameTicker.start(for: self) { [weak self] ticker in
             MainActor.assumeIsolated {
-                guard let self else { timer.invalidate(); return }
-                let progress = min(1, (ProcessInfo.processInfo.systemUptime - start) / 0.2)
+                guard let self else { ticker.invalidate(); return }
+                let progress = min(1, max(0, (ticker.timestamp - start) / 0.2))
                 let eased = progress * progress * (3 - 2 * progress)
                 NSAnimationContext.runAnimationGroup { context in
                     context.duration = 0
@@ -66,8 +66,6 @@ final class SidebarMediaHostingView: ThemedHostingView {
                 if progress >= 1 { self.cancelHeightAnimation() }
             }
         }
-        heightAnimationTimer = timer
-        RunLoop.main.add(timer, forMode: .common)
     }
 
     func cancelHeightAnimation() {

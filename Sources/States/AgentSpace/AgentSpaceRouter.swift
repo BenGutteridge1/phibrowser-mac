@@ -265,9 +265,10 @@ enum AgentSpaceRouter {
                 // read as urgency that isn't there — or when no deadline
                 // applies.
                 let keepAliveRemaining: Any = {
+                    let deadline = AgentSpaceManager.shared.keepAliveDeadline(of: task)
                     guard task.ownership == .agent,
-                          task.keepAliveDeadline != .distantFuture else { return NSNull() }
-                    return max(0, Int(task.keepAliveDeadline.timeIntervalSinceNow.rounded()))
+                          deadline != .distantFuture else { return NSNull() }
+                    return max(0, Int(deadline.timeIntervalSinceNow.rounded()))
                 }()
                 return [
                     "taskId": task.taskId,

@@ -616,6 +616,7 @@
 		CC6335F72E4B29E000A176DA /* Logging.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC6335F62E4B29E000A176DA /* Logging.swift */; };
 		CC6335F92E4DF65700A176DA /* PhiLogFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC6335F82E4DF65700A176DA /* PhiLogFormatter.swift */; };
 		CC6336032E4EE43200A176DA /* PhiLogging.m in Sources */ = {isa = PBXBuildFile; fileRef = CC6336022E4EE43200A176DA /* PhiLogging.m */; };
+		D3E192A897C9FE45A9853C68 /* ForkFrameTicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CC1E8E45D58A38F6541473E /* ForkFrameTicker.swift */; };
 		CC6336052E4EE55300A176DA /* FileSystemUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC6336042E4EE55300A176DA /* FileSystemUtils.swift */; };
 		CC6B000F2E77E04800D4F133 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC6B000E2E77E04800D4F133 /* AboutView.swift */; };
 		CC6B001B2E793EAC00D4F133 /* PinnedTabViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC6B001A2E793EAC00D4F133 /* PinnedTabViewController.swift */; };
@@ -1545,6 +1546,7 @@
 		CC6335F82E4DF65700A176DA /* PhiLogFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhiLogFormatter.swift; sourceTree = "<group>"; };
 		CC6336012E4EE43200A176DA /* PhiLogging.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PhiLogging.h; sourceTree = "<group>"; };
 		CC6336022E4EE43200A176DA /* PhiLogging.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PhiLogging.m; sourceTree = "<group>"; };
+		8CC1E8E45D58A38F6541473E /* ForkFrameTicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkFrameTicker.swift; sourceTree = "<group>"; };
 		CC6336042E4EE55300A176DA /* FileSystemUtils.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileSystemUtils.swift; sourceTree = "<group>"; };
 		CC6B000E2E77E04800D4F133 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		CC6B001A2E793EAC00D4F133 /* PinnedTabViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinnedTabViewController.swift; sourceTree = "<group>"; };
@@ -2874,6 +2876,7 @@
 				CC8B74BC2EA8B6680075F58C /* Sentry */,
 				CC6335FC2E4ED0DF00A176DA /* Logging */,
 				CCEF2D212E584F1700FDDEB2 /* URLProcessor.swift */,
+				8CC1E8E45D58A38F6541473E /* ForkFrameTicker.swift */,
 				CC6336042E4EE55300A176DA /* FileSystemUtils.swift */,
 				37C76E192F8FAD730042FE45 /* SharedAuth0Config.swift */,
 				A1B2C3D4E5F60718293A4B55 /* SharedAuthTokenStore.swift */,
@@ -4384,6 +4387,7 @@
 				AE5ACE000000000000000016 /* AgentTranscriptStore.swift in Sources */,
 				AE5ACE000000000000000017 /* AgentTranscriptPanel.swift in Sources */,
 				AE5ACE000000000000000013 /* AgentSpaceOverlayView.swift in Sources */,
+				D3E192A897C9FE45A9853C68 /* ForkFrameTicker.swift in Sources */,
 				CC6336052E4EE55300A176DA /* FileSystemUtils.swift in Sources */,
 				A1B2C3D4E5F60718293A4B56 /* SharedAuthTokenStore.swift in Sources */,
 				378AFF622F78E5EA0016B334 /* BrowserThemeContext.swift in Sources */,
@@ -5465,12 +5469,10 @@
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 87DQ3HMK5G;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
-				GCC_OPTIMIZATION_LEVEL = 0;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"DEBUG=1",
 					"$(inherited)",
@@ -5488,7 +5490,6 @@
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
 			name = OpenSource;
 		};
@@ -5554,7 +5555,6 @@
 				SDKROOT = macosx;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "$(PROJECT_DIR)/Sources/Other/PhiBrowser-Bridging-Header.h";
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 			};
 			name = OpenSource;

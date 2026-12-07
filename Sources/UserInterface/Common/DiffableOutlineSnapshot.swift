@@ -81,9 +81,27 @@ struct DiffableOutlineSnapshot<ItemID: Hashable> {
         return false
     }
 
+    /// Fork: whether a snapshot is valid does not depend on the order its
+    /// nodes are checked in, only which error is reported does. The sidebar
+    /// validates every snapshot it applies, and ordering the IDs by their
+    /// descriptions cost more than the update itself with many tabs, so a
+    /// snapshot is checked unordered first and ordered only to report an
+    /// error.
     private func validate() -> DiffableOutlineSnapshotValidationError<ItemID>? {
+        guard validate(orderedNodeIDs: Array(nodes.keys), reloadIDs: Array(reloadIDs)) != nil else {
+            return nil
+        }
+        return validate(
+            orderedNodeIDs: nodes.keys.sortedForStableDiagnostics(),
+            reloadIDs: reloadIDs.sortedForStableDiagnostics()
+        )
+    }
+
+    private func validate(
+        orderedNodeIDs: [ItemID],
+        reloadIDs: [ItemID]
+    ) -> DiffableOutlineSnapshotValidationError<ItemID>? {
         var referencedIDs = Set<ItemID>()
-        let orderedNodeIDs = nodes.keys.sortedForStableDiagnostics()
 
         for rootID in rootIDs {
             guard nodes[rootID] != nil else { return .missingRoot(rootID) }
@@ -127,7 +145,7 @@ struct DiffableOutlineSnapshot<ItemID: Hashable> {
             return .cycleDetected(id)
         }
 
-        if let missingReloadID = reloadIDs.sortedForStableDiagnostics().first(where: { nodes[$0] == nil }) {
+        if let missingReloadID = reloadIDs.first(where: { nodes[$0] == nil }) {
             return .missingReloadID(missingReloadID)
         }
 
@@ -135,10 +153,14 @@ struct DiffableOutlineSnapshot<ItemID: Hashable> {
     }
 
     private func detectsCycle(startingAt id: ItemID) -> Bool {
-        var seen = Set<ItemID>()
+        // A parent chain without a cycle visits each node at most once, so
+        // one longer than the snapshot has nodes must repeat one. Counting
+        // spares a set per node checked.
+        var steps = 0
         var current: ItemID? = id
         while let next = current {
-            if !seen.insert(next).inserted { return true }
+            steps += 1
+            if steps > nodes.count + 1 { return true }
             current = parentID(of: next)
         }
         return false

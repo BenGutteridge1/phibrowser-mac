@@ -632,11 +632,15 @@ final class TabViewModel {
 
         if let browserState {
             self.isMultiSelected = browserState.multiSelection.contains(expectedGuid)
+            // Fork: every row watches the selection, so only a change to this
+            // row's own membership hops to the main queue.
             browserState.$multiSelection
+                .map { $0.contains(expectedGuid) }
+                .removeDuplicates()
                 .receive(on: DispatchQueue.main)
-                .sink { [weak self] selection in
+                .sink { [weak self] isSelected in
                     guard let self, self.isCurrentConfiguration(expectedGuid: expectedGuid, expectedGeneration: expectedGeneration) else { return }
-                    self.isMultiSelected = selection.contains(expectedGuid)
+                    self.isMultiSelected = isSelected
                 }
                 .store(in: &cancellables)
         } else {

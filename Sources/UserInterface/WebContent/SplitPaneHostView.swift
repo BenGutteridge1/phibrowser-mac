@@ -172,7 +172,7 @@ final class SplitPaneHostView: NSView {
     }
 
     private struct PaneAnimation {
-        let timer: Timer
+        let timer: ForkFrameTicker
         let startTime: CFTimeInterval
         let panes: [CGRect]
         let dividers: [CGRect]
@@ -744,9 +744,11 @@ final class SplitPaneHostView: NSView {
             completion?()
             return
         }
-        let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
+        // One step per display refresh: a page resized twice in a frame
+        // redraws for a size it never shows.
+        let timer = ForkFrameTicker.start(for: self) { [weak self] ticker in
             MainActor.assumeIsolated {
-                self?.stepPaneAnimation()
+                self?.stepPaneAnimation(at: ticker.timestamp)
             }
         }
         paneAnimation = PaneAnimation(timer: timer,
@@ -754,12 +756,11 @@ final class SplitPaneHostView: NSView {
                                       panes: slots.map { $0.container.frame },
                                       dividers: dividers.map { $0.frame },
                                       completion: completion)
-        RunLoop.main.add(timer, forMode: .common)
     }
 
-    private func stepPaneAnimation() {
+    private func stepPaneAnimation(at time: CFTimeInterval) {
         guard let animation = paneAnimation else { return }
-        let elapsed = CACurrentMediaTime() - animation.startTime
+        let elapsed = max(0, time - animation.startTime)
         let progress = CGFloat(min(1, elapsed / Self.panePreviewAnimationDuration))
         let target = targetPaneRects()
         guard progress < 1 else {

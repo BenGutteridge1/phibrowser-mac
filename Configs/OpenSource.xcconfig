@@ -17,7 +17,15 @@ ASSETCATALOG_COMPILER_APPICON_NAME = PhiIcon
 // Build Settings
 PHI_OSS_BUILD = YES
 ONLY_ACTIVE_ARCH = YES
-SWIFT_OPTIMIZATION_LEVEL = -Onone
+// Fork: Phi+ is the build people use day to day, so it is optimized like a
+// release build. DEBUG and NIGHTLY_BUILD stay defined for the developer menus
+// they gate; only code generation changes. Unit tests run under the Debug
+// configuration (handoff/TASKS.md), so testability is not needed here.
+SWIFT_OPTIMIZATION_LEVEL = -O
+SWIFT_COMPILATION_MODE = wholemodule
+GCC_OPTIMIZATION_LEVEL = s
+ENABLE_TESTABILITY = NO
+ENABLE_DEBUG_DYLIB = NO
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) PHI_OSS_BUILD
 GCC_PREPROCESSOR_DEFINITIONS = $(inherited) PHI_OSS_BUILD=1
 EXCLUDED_SOURCE_FILE_NAMES = $(inherited) Sparkle.framework

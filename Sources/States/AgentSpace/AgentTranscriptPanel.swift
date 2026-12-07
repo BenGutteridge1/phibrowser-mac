@@ -536,11 +536,12 @@ final class AgentTranscriptDockView: NSView {
 private struct TranscriptTextFeed: NSViewRepresentable {
     let entries: [AgentTranscriptEntry]
     let showTaskTags: Bool
-    /// Builds the attributed document (see
-    /// `AgentTranscriptPanelView.attributedTranscript`). Called only when
+    /// Builds the attributed document for a run of entries (see
+    /// `AgentTranscriptPanelView.attributedRows`), the Bool saying whether
+    /// the run follows rows already in the document. Called only when
     /// `entries`/`showTaskTags` actually changed — unrelated view updates
     /// (prompt keystrokes, activity ticks) skip the rebuild.
-    let build: () -> NSAttributedString
+    let build: (ArraySlice<AgentTranscriptEntry>, Bool) -> NSAttributedString
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -570,6 +571,15 @@ private struct TranscriptTextFeed: NSViewRepresentable {
         guard let textView = coordinator.textView else { return }
         guard entries != coordinator.renderedEntries
                 || showTaskTags != coordinator.renderedTags else { return }
+        let rendered = coordinator.renderedEntries
+        // Fork: the feed mostly grows at the end, so new lines are appended
+        // to the document rather than the whole transcript (up to 500 lines
+        // a task, each through markdown and link detection) rebuilt for each
+        // one. Rows are styled independently, so the result is the same.
+        let appendsOnly = showTaskTags == coordinator.renderedTags
+            && !rendered.isEmpty
+            && entries.count > rendered.count
+            && entries.starts(with: rendered)
         coordinator.renderedEntries = entries
         coordinator.renderedTags = showTaskTags
 
@@ -577,12 +587,16 @@ private struct TranscriptTextFeed: NSViewRepresentable {
         // read, in which case new lines must not yank the view.
         let wasAtBottom = coordinator.isAtBottom(scroll)
         let selections = textView.selectedRanges
-        let document = build()
-        textView.textStorage?.setAttributedString(document)
+        guard let storage = textView.textStorage else { return }
+        if appendsOnly {
+            storage.append(build(entries[rendered.count...], true))
+        } else {
+            storage.setAttributedString(build(entries[...], false))
+        }
 
         // Restore a still-valid selection; the transcript is append-mostly,
         // so an in-progress selection keeps its place across new lines.
-        let length = document.length
+        let length = storage.length
         let clamped = selections.compactMap { value -> NSValue? in
             let range = value.rangeValue
             guard range.location != NSNotFound, range.location <= length else { return nil }
@@ -1061,10 +1075,14 @@ struct AgentTranscriptPanelView: View {
     /// per-row SwiftUI styling, keeping its visual language: per-agent glyphs
     /// and colors, dim `⎿` details, italic thinking, and
     /// markdown structure (headings, bullets, code, inline emphasis).
-    private func attributedTranscript() -> NSAttributedString {
+    ///
+    /// Built a run at a time: `rows` as they follow on from the rows before
+    /// them already in the document (`continuing`), or as the whole document.
+    private func attributedRows(_ rows: ArraySlice<AgentTranscriptEntry>,
+                                continuing: Bool) -> NSAttributedString {
         let out = NSMutableAttributedString()
-        for (index, entry) in entries.enumerated() {
-            if index > 0 { out.append(atr("\n", font: Palette.nsFont, color: Palette.textNS)) }
+        for (offset, entry) in rows.enumerated() {
+            if continuing || offset > 0 { out.append(atr("\n", font: Palette.nsFont, color: Palette.textNS)) }
             out.append(attributedRow(entry))
         }
         linkifyBareURLs(out)
@@ -1284,7 +1302,7 @@ struct AgentTranscriptPanelView: View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack {
                 TranscriptTextFeed(entries: entries, showTaskTags: showTaskTags,
-                                   build: { attributedTranscript() })
+                                   build: { attributedRows($0, continuing: $1) })
                 if entries.isEmpty && activityTasks.isEmpty {
                     VStack(spacing: 8) {
                         Image(systemName: "sparkles")

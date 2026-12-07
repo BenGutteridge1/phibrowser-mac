@@ -686,6 +686,9 @@ final class ForkTabCardsPresenter: NSObject {
         let point = host.convert(window.mouseLocationOutsideOfEventStream, from: nil)
         let inside = point.x <= Self.edgeInset + 4
             || panes.contains { !$0.isHidden && $0.frame.insetBy(dx: -14, dy: -14).contains(point) }
+            // A pinned tab's card or an extension popup, floating beside the
+            // panes, is in use while the pointer is over it.
+            || NSWindow.pointerIsOverChildWindow(of: window)
         // A search in use (something typed, or a group picked) keeps the
         // panes up; an empty one doesn't, so hover-opened panes still slip away.
         let searchInUse = isSearching
@@ -1086,7 +1089,7 @@ final class ForkTabCardsRailView: NSView {
     /// share of its room lower. Stepped each frame while it changes.
     private var plusProgress: CGFloat = 0
     private var plusTarget: CGFloat = 0
-    private var plusTimer: Timer?
+    private var plusTimer: ForkFrameTicker?
     private var plusFrom: CGFloat = 0
     private var plusStart: CFTimeInterval = 0
     private var plusDuration: CFTimeInterval = 0
@@ -1114,16 +1117,14 @@ final class ForkTabCardsRailView: NSView {
         plusFrom = plusProgress
         plusStart = CACurrentMediaTime()
         plusDuration = ForkRailSpacesView.revealDuration * ForkTabCardsAnimation.pace * Double(abs(target - plusFrom))
-        let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.stepPlus() }
+        plusTimer = ForkFrameTicker.start(for: self) { [weak self] ticker in
+            MainActor.assumeIsolated { self?.stepPlus(at: ticker.timestamp) }
         }
-        RunLoop.main.add(timer, forMode: .common)
-        plusTimer = timer
-        stepPlus()
+        stepPlus(at: plusStart)
     }
 
-    private func stepPlus() {
-        let t = plusDuration > 0 ? min(1, (CACurrentMediaTime() - plusStart) / plusDuration) : 1
+    private func stepPlus(at time: CFTimeInterval) {
+        let t = plusDuration > 0 ? min(1, max(0, (time - plusStart) / plusDuration)) : 1
         // Ease in and out, as SwiftUI's easeInOut fades the "+".
         let eased = t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
         plusProgress = plusFrom + (plusTarget - plusFrom) * CGFloat(eased)
@@ -1176,13 +1177,14 @@ final class ForkTabCardsRailView: NSView {
         // Room the "+" takes while it's out, kept in the rail's height always.
         var plusRoom: CGFloat = 0
         if let spacesHost {
-            let count = spacesSlot?.presentedSpaces.count ?? 0
+            let spaces = spacesSlot?.presentedSpaces ?? []
+            let count = spaces.count
             let shows = count > 1 && PhiPreferences.GeneralSettings.spacesFeatureEnabled.loadValue()
             spacesHost.isHidden = !shows
             if shows {
                 separator()
                 plusRoom = ForkRailSpacesView.plusRoom
-                let height = ForkRailSpacesView.height(count: count, usesDots: SpacesStripView.usesDots, isOpen: false)
+                let height = ForkRailSpacesView.height(spaces: spaces, usesDots: SpacesStripView.usesDots, isOpen: false)
                     + (plusRoom * plusProgress).rounded()
                 centred(spacesHost, y: y, size: NSSize(width: button + 4, height: height))
                 y += height + 2
@@ -1302,9 +1304,20 @@ struct ForkRailSpacesView: View {
     static let plusRoom: CGFloat = plusHeight + 2
     static let revealDuration: CFTimeInterval = 0.22
 
-    static func height(count: Int, usesDots: Bool, isOpen: Bool) -> CGFloat {
+    /// The space the agent-group rule takes: 5pt either side of its 1pt line.
+    static let agentGroupDividerHeight: CGFloat = 11
+
+    /// Whether an agent Space follows a user Space, which the rule divides.
+    static func agentGroupDividers(in spaces: [Space]) -> Int {
+        spaces.indices.dropFirst().filter { spaces[$0].isAnyAgentSpace && !spaces[$0 - 1].isAnyAgentSpace }.count
+    }
+
+    static func height(spaces: [Space], usesDots: Bool, isOpen: Bool) -> CGFloat {
         let row = rowHeight(usesDots: usesDots)
-        return CGFloat(count) * row + CGFloat(max(0, count - 1)) * 2 + (isOpen ? plusRoom : 0)
+        let dividers = agentGroupDividers(in: spaces)
+        let items = spaces.count + dividers
+        return CGFloat(spaces.count) * row + CGFloat(dividers) * agentGroupDividerHeight
+            + CGFloat(max(0, items - 1)) * 2 + (isOpen ? plusRoom : 0)
     }
 
     private var revealAnimation: Animation? {
@@ -1313,9 +1326,14 @@ struct ForkRailSpacesView: View {
     }
 
     var body: some View {
-        let closedHeight = Self.height(count: slot.presentedSpaces.count, usesDots: usesDots, isOpen: false)
+        let spaces = slot.presentedSpaces
+        let closedHeight = Self.height(spaces: spaces, usesDots: usesDots, isOpen: false)
         VStack(spacing: 2) {
-            ForEach(slot.presentedSpaces) { space in
+            ForEach(Array(spaces.enumerated()), id: \.element.spaceId) { index, space in
+                if index > 0, space.isAnyAgentSpace, !spaces[index - 1].isAnyAgentSpace {
+                    SpacesAgentGroupRule(isVertical: false)
+                        .padding(.vertical, 5)
+                }
                 let isActive = space.spaceId == slot.activeSpaceId
                 Button {
                     slot.activate(spaceId: space.spaceId, userInitiated: true)

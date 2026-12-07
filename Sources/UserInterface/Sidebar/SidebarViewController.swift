@@ -1226,6 +1226,8 @@ class SidebarViewController: NSViewController, BrowserThemeContextProviding {
             CATransaction.commit()
             return
         }
+        // Fork: a cross-fade between equal colors shows nothing.
+        guard oldColors != newColors else { return }
 
         // Drive the cross-fade with an explicit CABasicAnimation so the
         // duration is exactly the configured value rather than the default
@@ -1284,7 +1286,10 @@ class SidebarViewController: NSViewController, BrowserThemeContextProviding {
         let from = (fromHex.map { NSColor(hexString: $0) } ?? .clear).usingColorSpace(.sRGB) ?? .clear
         let to = (toHex.map { NSColor(hexString: $0) } ?? .clear).usingColorSpace(.sRGB) ?? .clear
 
-        guard duration > 0 else {
+        // Fork: nothing to ramp between equal tints. The tint is disabled (both
+        // ends resolve to clear), and a 60 Hz timer repainted clear for the
+        // length of every Space switch.
+        guard duration > 0, spaceTintColors(forHex: fromHex) != spaceTintColors(forHex: toHex) else {
             setSpaceTintBase(to)
             return
         }
