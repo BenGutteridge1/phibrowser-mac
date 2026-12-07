@@ -57,6 +57,16 @@ xcodebuild build -project Phi.xcodeproj -scheme PhiBrowser-OpenSource \
 The app is at `build/DerivedData-OpenSource/Build/Products/OpenSource/Phi.app` and
 shows as Phi+. A self-built copy has no Phi account, Phi Cloud AI, Phi Sync or updates.
 
+The OpenSource configuration is compiled optimized (whole-module `-O`) with `DEBUG` still
+defined for the developer menus, so a full build takes several minutes. Debug-level logs are
+written only with verbose logging on:
+
+```sh
+defaults write com.bengutteridge.phiplus PhiVerboseLogging -bool YES
+```
+
+and a relaunch.
+
 ## Phi Browser Framework
 
 Built with Phi Browser Framework, part of the Phi Browser project. Copyright Phinomenon Inc.

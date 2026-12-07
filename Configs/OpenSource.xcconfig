@@ -26,6 +26,9 @@ SWIFT_COMPILATION_MODE = wholemodule
 GCC_OPTIMIZATION_LEVEL = s
 ENABLE_TESTABILITY = NO
 ENABLE_DEBUG_DYLIB = NO
+// A scheme build gathers code coverage by default, counting every function
+// and branch as it runs, for test runs only to read.
+ENABLE_CODE_COVERAGE = NO
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) PHI_OSS_BUILD
 GCC_PREPROCESSOR_DEFINITIONS = $(inherited) PHI_OSS_BUILD=1
 EXCLUDED_SOURCE_FILE_NAMES = $(inherited) Sparkle.framework
