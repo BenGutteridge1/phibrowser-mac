@@ -49,7 +49,7 @@ private final class BookmarkCellViewState {
     var secondaryTabIsLive = false
     var isFolder = false
     var isFolderExpanded = false
-    var folderIcon = BookmarkFolderIcon.standard
+    var folderIconName = "default"
     var usesStaticFolderSnapshotIcon = false
     var isActive = false
     var isOpened = false
@@ -128,7 +128,7 @@ class BookmarkCellView: SidebarCellView, TabPreviewInteractionCancelling {
 
     /// Standalone management surfaces must not resolve actions through another Space.
     var usesActiveBrowserStateFallback = true
-    var onSelectFolderIcon: ((Bookmark, BookmarkFolderIcon) -> Void)?
+    var onSelectFolderIcon: ((Bookmark, String) -> Void)?
     weak var browserState: BrowserState?
     weak var editDelegate: BookmarkCellViewDelegate?
 
@@ -335,7 +335,7 @@ class BookmarkCellView: SidebarCellView, TabPreviewInteractionCancelling {
         viewState.secondaryTabIsLive = false
         viewState.isFolder = false
         viewState.isFolderExpanded = false
-        viewState.folderIcon = .standard
+        viewState.folderIconName = "default"
         viewState.usesStaticFolderSnapshotIcon = false
         viewState.isActive = false
         viewState.isOpened = false
@@ -559,7 +559,7 @@ class BookmarkCellView: SidebarCellView, TabPreviewInteractionCancelling {
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] iconName in
-                self?.viewState.folderIcon = BookmarkFolderIcon.resolve(iconName)
+                self?.viewState.folderIconName = iconName
             }
             .store(in: &cancellables)
 
@@ -777,13 +777,13 @@ class BookmarkCellView: SidebarCellView, TabPreviewInteractionCancelling {
     private func updateFolderIcon(bookmark: Bookmark) {
         guard bookmark.isFolder else { return }
         viewState.isFolderExpanded = bookmark.isExpanded
-        viewState.folderIcon = BookmarkFolderIcon.resolve(bookmark.folderIconName)
+        viewState.folderIconName = bookmark.folderIconName
     }
 
-    private func selectFolderIcon(_ icon: BookmarkFolderIcon) {
+    private func selectFolderIcon(_ iconName: String) {
         guard let bookmark = resolvedBookmark, bookmark.isFolder else { return }
-        if let onSelectFolderIcon { onSelectFolderIcon(bookmark, icon) }
-        else { resolvedBrowserState?.bookmarkManager.updateFolderIcon(guid: bookmark.guid, iconName: icon.rawValue) }
+        if let onSelectFolderIcon { onSelectFolderIcon(bookmark, iconName) }
+        else { resolvedBrowserState?.bookmarkManager.updateFolderIcon(guid: bookmark.guid, iconName: iconName) }
     }
 
     private func applyTitleAndSplitState(bookmark: Bookmark,
@@ -1015,7 +1015,7 @@ final class SidebarBookmarkRowContentView: NSView {
     private let peekTabViewModel: TabViewModel
     private let onClose: () -> Void
     private let onClosePeek: () -> Void
-    private let onSelectFolderIcon: (BookmarkFolderIcon) -> Void
+    private let onSelectFolderIcon: (String) -> Void
 
     /// Scaled as a whole while the row is pressed.
     private let contentView = SideTabContainerView()
@@ -1048,7 +1048,7 @@ final class SidebarBookmarkRowContentView: NSView {
     private var isHintShown = false
     private var folderIconPopover: NSPopover?
     private var folderIconPicker: NSHostingController<BookmarkFolderIconPicker>?
-    private var pickerSelection: BookmarkFolderIcon?
+    private var pickerSelection: String?
 
     private lazy var highlightShadow: NSShadow = {
         let shadow = NSShadow()
@@ -1066,7 +1066,7 @@ final class SidebarBookmarkRowContentView: NSView {
          onClosePeek: @escaping () -> Void,
          onNavigatePrimaryToOriginalURL: @escaping (Bool) -> Void,
          onNavigateSecondaryToOriginalURL: @escaping (Bool) -> Void,
-         onSelectFolderIcon: @escaping (BookmarkFolderIcon) -> Void) {
+         onSelectFolderIcon: @escaping (String) -> Void) {
         self.state = state
         self.primaryTabViewModel = primaryTabViewModel
         self.secondaryTabViewModel = secondaryTabViewModel
@@ -1260,7 +1260,7 @@ final class SidebarBookmarkRowContentView: NSView {
         if isFolder {
             folderIconView.frame = slotRect
             folderIconView.render(
-                icon: state.folderIcon,
+                iconName: state.folderIconName,
                 isExpanded: state.isFolderExpanded,
                 usesStaticSnapshotIcon: state.usesStaticFolderSnapshotIcon,
                 theme: theme,
@@ -1598,13 +1598,13 @@ final class SidebarBookmarkRowContentView: NSView {
     }
 
     private func updateFolderIconPicker() {
-        guard pickerSelection != state.folderIcon else { return }
+        guard pickerSelection != state.folderIconName else { return }
         folderIconPicker?.rootView = makeFolderIconPickerContent()
     }
 
     private func makeFolderIconPickerContent() -> BookmarkFolderIconPicker {
-        pickerSelection = state.folderIcon
-        return BookmarkFolderIconPicker(selected: state.folderIcon) { [weak self] icon in
+        pickerSelection = state.folderIconName
+        return BookmarkFolderIconPicker(selectedName: state.folderIconName) { [weak self] icon in
             self?.onSelectFolderIcon(icon)
         }
     }

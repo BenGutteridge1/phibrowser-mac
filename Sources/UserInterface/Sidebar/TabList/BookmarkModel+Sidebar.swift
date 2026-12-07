@@ -139,6 +139,22 @@ extension Bookmark: ContextMenuRepresentable {
                                         keyEquivalent: "")
                 rename.target = self
                 menu.addItem(rename)
+
+                // No sidebar row to open the picker from here (Floating
+                // Tabs, the tab manager, the bookmarks bar): it opens where
+                // the menu was opened.
+                let changeIcon = NSMenuItem(
+                    title: NSLocalizedString(
+                        "sidebar.bookmarkContextMenu.changeIconAction",
+                        value: "Change Icon...",
+                        comment: "Bookmark folder context menu - Opens the folder icon picker"
+                    ),
+                    action: #selector(changeFolderIconAtPointer(_:)),
+                    keyEquivalent: ""
+                )
+                changeIcon.target = self
+                changeIcon.representedObject = NSValue(point: NSEvent.mouseLocation)
+                menu.addItem(changeIcon)
             }
         }
         
@@ -416,6 +432,17 @@ extension Bookmark: ContextMenuRepresentable {
         let state = contextMenuState
         // Enter inline edit mode directly instead of showing a dialog.
         state?.bookmarkManager.triggerRename(for: self)
+    }
+
+    @MainActor
+    @objc private func changeFolderIconAtPointer(_ sender: NSMenuItem) {
+        guard isFolder, let state = contextMenuState,
+              let point = (sender.representedObject as? NSValue)?.pointValue else { return }
+        // After the menu has dismissed, as for the sidebar's picker.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            ForkFolderIconPickerPopover.show(for: self, state: state, atScreenPoint: point)
+        }
     }
 
     @MainActor

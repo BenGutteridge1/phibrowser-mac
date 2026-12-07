@@ -93,7 +93,7 @@ class BookmarkItemView: NSView {
     private func updateFolderIcon() {
         guard let folderIconView, let folderIconTheme else { return }
         folderIconView.render(
-            icon: BookmarkFolderIcon.resolve(bookmark.folderIconName),
+            iconName: bookmark.folderIconName,
             isExpanded: isFolderOpen,
             usesStaticSnapshotIcon: false,
             theme: folderIconTheme.theme,

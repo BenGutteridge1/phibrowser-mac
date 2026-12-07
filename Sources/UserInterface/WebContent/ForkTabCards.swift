@@ -1418,7 +1418,7 @@ final class ForkRailFolderButton: NSView {
 
     private func renderIcon() {
         guard let folder, folder.isFolder, let theme else { return }
-        folderIcon.render(icon: BookmarkFolderIcon.resolve(folder.folderIconName), isExpanded: isOpen,
+        folderIcon.render(iconName: folder.folderIconName, isExpanded: isOpen,
                           usesStaticSnapshotIcon: false, theme: theme.theme, appearance: theme.appearance)
     }
 
@@ -1433,7 +1433,11 @@ final class ForkRailFolderButton: NSView {
 
     override func layout() {
         super.layout()
-        folderIcon.frame = NSRect(x: (bounds.width - 18) / 2, y: (bounds.height - 18) / 2, width: 18, height: 18)
+        // Larger than the sidebar's 20 pt: the animation's padding leaves a
+        // smaller folder than the rail's other icons, and its glyph unread.
+        let folderSize: CGFloat = 22
+        folderIcon.frame = NSRect(x: (bounds.width - folderSize) / 2, y: (bounds.height - folderSize) / 2,
+                                  width: folderSize, height: folderSize)
         icon.frame = NSRect(x: (bounds.width - 16) / 2, y: (bounds.height - 16) / 2, width: 16, height: 16)
     }
 

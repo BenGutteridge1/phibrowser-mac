@@ -776,7 +776,9 @@
 		EF7BF5709C02A5EF0C4EAD3E /* AIChatPanelBridging.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4BC0BCCBF13A16ECD96ED4E /* AIChatPanelBridging.swift */; };
 		7A6B0C1D2E3F4A5B6C7D8E01 /* TabGroupBridging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A6B0C1D2E3F4A5B6C7D8E02 /* TabGroupBridging.swift */; };
 		F01D3A000000000000000001 /* bookmark-folder-open.svg in Resources */ = {isa = PBXBuildFile; fileRef = F01D3A000000000000000011 /* bookmark-folder-open.svg */; };
+		FE61F2E783A3AD7011A8057E /* ForkHeroicons.json in Resources */ = {isa = PBXBuildFile; fileRef = EFDB560683CA41D8650B2F57 /* ForkHeroicons.json */; };
 		F01D3A000000000000000002 /* bookmark-folder-closed.svg in Resources */ = {isa = PBXBuildFile; fileRef = F01D3A000000000000000012 /* bookmark-folder-closed.svg */; };
+		99E5265BE8FB5CBDD76F3603 /* ForkFolderGlyphs.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4E1DC9A56905EED756C2D92 /* ForkFolderGlyphs.swift */; };
 		F02B00010000000000000001 /* BookmarkFolderIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = F02B00110000000000000001 /* BookmarkFolderIcon.swift */; };
 		F19440010000000000000001 /* BookmarkFolderPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19440110000000000000001 /* BookmarkFolderPreview.swift */; };
 		F02B00020000000000000002 /* TabDataModelSchemaV10.swift in Sources */ = {isa = PBXBuildFile; fileRef = F02B00120000000000000002 /* TabDataModelSchemaV10.swift */; };
@@ -1701,7 +1703,9 @@
 		EE7E00000000000000000015 /* ReaderPanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderPanelController.swift; sourceTree = "<group>"; };
 		EFA5278C000987D588D0197B /* phi_specifics.pb.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = phi_specifics.pb.swift; sourceTree = "<group>"; };
 		F01D3A000000000000000011 /* bookmark-folder-open.svg */ = {isa = PBXFileReference; lastKnownFileType = image.svg; path = "bookmark-folder-open.svg"; sourceTree = "<group>"; };
+		EFDB560683CA41D8650B2F57 /* ForkHeroicons.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ForkHeroicons.json; sourceTree = "<group>"; };
 		F01D3A000000000000000012 /* bookmark-folder-closed.svg */ = {isa = PBXFileReference; lastKnownFileType = image.svg; path = "bookmark-folder-closed.svg"; sourceTree = "<group>"; };
+		B4E1DC9A56905EED756C2D92 /* ForkFolderGlyphs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkFolderGlyphs.swift; sourceTree = "<group>"; };
 		F02B00110000000000000001 /* BookmarkFolderIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkFolderIcon.swift; sourceTree = "<group>"; };
 		F19440110000000000000001 /* BookmarkFolderPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkFolderPreview.swift; sourceTree = "<group>"; };
 		F02B00120000000000000002 /* TabDataModelSchemaV10.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabDataModelSchemaV10.swift; sourceTree = "<group>"; };
@@ -2803,6 +2807,7 @@
 				CC4BFB922E9798ED00CC6162 /* Auth0.plist */,
 				CC8B35202E81618F00C8A380 /* PhiBrowser-Info.plist */,
 				A11E00000000000000000013 /* Phi.sdef */,
+				EFDB560683CA41D8650B2F57 /* ForkHeroicons.json */,
 				F01D3A000000000000000012 /* bookmark-folder-closed.svg */,
 				F01D3A000000000000000011 /* bookmark-folder-open.svg */,
 				B0C4694D2E3B10E2007F0C7A /* Assets.xcassets */,
@@ -3338,6 +3343,7 @@
 				CCEB64CA2E98DD520036C763 /* InsetTableRowView.swift */,
 				CCBF8F4A2E6543E800B9A99E /* SidebarCellViews.swift */,
 				8E5A0C112FB0000100A1B2C3 /* SpaceRootCellView.swift */,
+				B4E1DC9A56905EED756C2D92 /* ForkFolderGlyphs.swift */,
 				F02B00110000000000000001 /* BookmarkFolderIcon.swift */,
 				F19440110000000000000001 /* BookmarkFolderPreview.swift */,
 				376581F82EEA9BB200D3E031 /* BookmarkCellView.swift */,
@@ -3731,6 +3737,7 @@
 			files = (
 				A11E00000000000000000003 /* Phi.sdef in Resources */,
 				F01D3A000000000000000001 /* bookmark-folder-open.svg in Resources */,
+				FE61F2E783A3AD7011A8057E /* ForkHeroicons.json in Resources */,
 				F01D3A000000000000000002 /* bookmark-folder-closed.svg in Resources */,
 				CDA11ED500000000000000B1 /* phi-browser-skill in Resources */,
 				37F574482F7A7C5D00879867 /* PhiIcon.icon in Resources */,
@@ -3897,6 +3904,7 @@
 				37C1B2FE2EE2E26F00DD4496 /* DownloadButton.swift in Sources */,
 				7A5B00A02EF0000000000001 /* MemoryButton.swift in Sources */,
 				376581F92EEA9BB200D3E031 /* BookmarkCellView.swift in Sources */,
+				99E5265BE8FB5CBDD76F3603 /* ForkFolderGlyphs.swift in Sources */,
 				F02B00010000000000000001 /* BookmarkFolderIcon.swift in Sources */,
 				F19440010000000000000001 /* BookmarkFolderPreview.swift in Sources */,
 				8EF36C082F4EA95B00FCC91E /* SideTabView.swift in Sources */,

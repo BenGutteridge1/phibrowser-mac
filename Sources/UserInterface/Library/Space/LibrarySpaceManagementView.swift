@@ -316,7 +316,7 @@ final class LibrarySpaceManagementController: NSViewController,
         cell.editDelegate = self
         cell.onSelectFolderIcon = { [weak self] bookmark, icon in
             guard let self, validStore() != nil, validBookmark(bookmark.guid) else { return }
-            actionManager.updateFolderIcon(guid: bookmark.guid, iconName: icon.rawValue)
+            actionManager.updateFolderIcon(guid: bookmark.guid, iconName: icon)
             log("folder.icon", ids: [bookmark.guid])
         }
         cell.configure(with: bookmark)

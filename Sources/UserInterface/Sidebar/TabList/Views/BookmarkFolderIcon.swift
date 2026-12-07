@@ -90,8 +90,11 @@ enum BookmarkFolderIcon: String, CaseIterable, Identifiable, Sendable {
 final class BookmarkFolderIconView: NSView {
     private var animationView: Lottie.LottieAnimationView?
     private var fallbackView: NSImageView?
+    private var glyphView: ForkFolderGlyphView?
     private var renderedKey: String?
     private var icon = BookmarkFolderIcon.standard
+    /// A Heroicons glyph pressed into the standard folder's front.
+    private var glyph: String?
     /// Latest requested state; a stroke already playing finishes first.
     private var requestedExpanded = false
     /// End state of the stroke being played, or nil while the icon is at rest.
@@ -109,16 +112,20 @@ final class BookmarkFolderIconView: NSView {
 
     /// - Parameter usesStaticSnapshotIcon: Holds the icon still at its
     ///   resting frame so an AppKit snapshot of the row captures it.
-    func render(icon: BookmarkFolderIcon,
+    /// - Parameter iconName: The folder's stored `folderIconName`.
+    func render(iconName: String?,
                 isExpanded: Bool,
                 usesStaticSnapshotIcon: Bool,
                 theme: Theme?,
                 appearance: Appearance) {
-        let key = "\(icon.rawValue)-\(theme?.id ?? "")-\(appearance.description)"
+        let icon = BookmarkFolderIcon.resolve(iconName)
+        let glyph = ForkFolderGlyph.name(fromStored: iconName)
+        let key = "\(icon.rawValue)-\(glyph ?? "")-\(theme?.id ?? "")-\(appearance.description)"
         if key != renderedKey || snapsToNextState {
             renderedKey = key
             snapsToNextState = false
             self.icon = icon
+            self.glyph = glyph
             requestedExpanded = isExpanded
             rebuild(theme: theme, appearance: appearance)
         } else if isExpanded != requestedExpanded {
@@ -145,6 +152,8 @@ final class BookmarkFolderIconView: NSView {
         animationView = nil
         fallbackView?.removeFromSuperview()
         fallbackView = nil
+        glyphView?.removeFromSuperview()
+        glyphView = nil
         strokeTarget = nil
 
         let content: NSView
@@ -172,10 +181,23 @@ final class BookmarkFolderIconView: NSView {
         content.frame = bounds
         content.autoresizingMask = [.width, .height]
         addSubview(content)
+
+        if let glyph, animationView != nil {
+            let palette = theme.map { BookmarkFolderIconPalette(theme: $0, appearance: appearance) }
+            let view = ForkFolderGlyphView(frame: bounds)
+            view.autoresizingMask = [.width, .height]
+            addSubview(view)
+            view.show(glyph,
+                      ink: palette?.glyphInk ?? NSColor(white: 0, alpha: 0.35),
+                      highlight: palette?.glyphHighlight ?? NSColor(white: 1, alpha: 0.8))
+            view.setOpen(requestedExpanded, animated: false)
+            glyphView = view
+        }
     }
 
     private func playStroke(toExpanded expanded: Bool) {
         strokeTarget = expanded
+        glyphView?.setOpen(expanded, animated: true)
         animationView?.play(
             toProgress: BookmarkFolderIcon.animationProgress(isExpanded: expanded),
             loopMode: .playOnce
@@ -191,6 +213,7 @@ final class BookmarkFolderIconView: NSView {
 
     private func pauseAtRequestedState() {
         strokeTarget = nil
+        glyphView?.setOpen(requestedExpanded, animated: false)
         animationView?.pause()
         animationView?.currentProgress = BookmarkFolderIcon.animationProgress(isExpanded: requestedExpanded)
     }
@@ -215,8 +238,15 @@ final class BookmarkFolderIconView: NSView {
 }
 
 struct BookmarkFolderIconPicker: View {
-    let selected: BookmarkFolderIcon
-    let onSelect: (BookmarkFolderIcon) -> Void
+    /// The folder's stored `folderIconName`.
+    let selectedName: String
+    let onSelect: (String) -> Void
+
+    /// The animated icon to mark, if the folder shows one rather than a glyph.
+    private var selectedAnimatedIcon: BookmarkFolderIcon? {
+        if let icon = BookmarkFolderIcon(rawValue: selectedName) { return icon }
+        return ForkFolderGlyph.name(fromStored: selectedName) == nil ? .standard : nil
+    }
 
     private static let itemSize: CGFloat = 26
     private static let iconSize: CGFloat = 20
@@ -233,16 +263,19 @@ struct BookmarkFolderIconPicker: View {
     }
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: Self.rowSpacing) {
-            ForEach(BookmarkFolderIcon.allCases) { icon in
-                BookmarkFolderIconPickerButton(
-                    icon: icon,
-                    isSelected: icon == selected,
-                    action: { onSelect(icon) }
-                )
+        VStack(spacing: 10) {
+            LazyVGrid(columns: columns, spacing: Self.rowSpacing) {
+                ForEach(BookmarkFolderIcon.allCases) { icon in
+                    BookmarkFolderIconPickerButton(
+                        icon: icon,
+                        isSelected: icon == selectedAnimatedIcon,
+                        action: { onSelect(icon.rawValue) }
+                    )
+                }
             }
+            .frame(width: Self.gridWidth)
+            ForkFolderGlyphGrid(selectedName: selectedName, width: Self.gridWidth, onSelect: onSelect)
         }
-        .frame(width: Self.gridWidth)
         .padding(.vertical, 12)
         .frame(width: Self.pickerWidth)
     }
@@ -309,6 +342,9 @@ private struct BookmarkFolderIconPalette {
     let backFill: NSColor
     let frontFill: NSColor
     let stroke: NSColor
+    /// A glyph pressed into the front panel, and the edge under it.
+    let glyphInk: NSColor
+    let glyphHighlight: NSColor
 
     init(theme: Theme, appearance: Appearance) {
         let accent = theme.color(for: .themeColor, appearance: appearance)
@@ -322,6 +358,10 @@ private struct BookmarkFolderIconPalette {
                 brightness: hsb.b - 0.24
             )
             stroke = .white
+            // A lighter shade of the panel, with a shadow under it.
+            let front = frontFill.toHSBComponents()
+            glyphInk = Self.makeColor(hue: front.h, saturation: front.s * 0.55, brightness: front.b + 0.42)
+            glyphHighlight = NSColor(white: 0, alpha: 0.4)
         } else {
             backFill = Self.makeColor(
                 hue: hsb.h,
@@ -330,6 +370,9 @@ private struct BookmarkFolderIconPalette {
             )
             frontFill = Self.makeColor(hue: hsb.h, saturation: 0.20, brightness: 1.00)
             stroke = Self.makeColor(hue: hsb.h, saturation: 0.65, brightness: 0.30)
+            // A deeper shade of the panel, with a light edge under it.
+            glyphInk = Self.makeColor(hue: hsb.h, saturation: 0.60, brightness: 0.55)
+            glyphHighlight = NSColor(white: 1, alpha: 0.9)
         }
     }
 

@@ -685,7 +685,7 @@ final class ForkTabManagerRowView: NSTableCellView {
 
     private func renderFolderIcon() {
         guard case .folder(let folder, _, let expanded) = item, let theme else { return }
-        folderIcon.render(icon: BookmarkFolderIcon.resolve(folder.folderIconName), isExpanded: expanded,
+        folderIcon.render(iconName: folder.folderIconName, isExpanded: expanded,
                           usesStaticSnapshotIcon: false, theme: theme.theme, appearance: theme.appearance)
     }
 

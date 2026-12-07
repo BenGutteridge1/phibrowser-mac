@@ -52,6 +52,30 @@
         }
       }
     },
+    "fork.folderGlyph.noMatches" : {
+      "comment" : "Folder icon picker - Shown when no icon matches the search",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No icons match"
+          }
+        }
+      }
+    },
+    "fork.folderGlyph.searchPlaceholder" : {
+      "comment" : "Folder icon picker - Placeholder of the field that searches the icon library",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Search icons"
+          }
+        }
+      }
+    },
     "saveLinkToFolder.allFolders" : {
       "comment" : "Save Link to Folder picker - heading over every folder in the Space",
       "extractionState" : "extracted_with_value",
