@@ -380,6 +380,7 @@ final class ForkTabManagerColumnView: NSView, NSTableViewDataSource, NSTableView
         let item = NSPasteboardItem()
         switch items[row] {
         case .tab(let tab):
+            if let state { return ForkTabManager.pasteboardItem(for: tab, windowId: state.windowId) }
             item.setString(String(tab.guid), forType: ForkTabManager.tabPasteboardType)
         case .bookmark(let bookmark, _), .folder(let bookmark, _, _):
             item.setString(bookmark.guid, forType: ForkTabManager.bookmarkPasteboardType)

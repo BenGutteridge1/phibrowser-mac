@@ -100,17 +100,12 @@ final class PeekPanelController {
         }
     }
 
-    /// Control button: a white glyph in dark appearance, otherwise accent-tinted.
-    /// The chip is what makes it readable — the strip it sits in is
-    /// transparent, so a bare glyph competes with whatever the page behind
-    /// the peek happens to be showing there.
+    /// Control button, as the Floating Tabs rail draws its buttons: a bare
+    /// glyph in the text colour on the column's surface, a soft fill under
+    /// the pointer.
     private final class PeekControlButton: NSButton {
         /// Resolve the accent against the owning browser window's theme.
         weak var themeHostWindow: NSWindow?
-
-        private var usesDarkAppearance: Bool {
-            (themeHostWindow?.themeStateProvider ?? ThemeManager.shared).currentAppearance.isDark
-        }
 
         private var isHovered = false {
             didSet { updateColors() }
@@ -122,16 +117,6 @@ final class PeekPanelController {
             wantsLayer = true
             layer?.cornerRadius = PeekPanelController.controlCornerRadius
             layer?.cornerCurve = .continuous
-            // Unclipped, so the chip's own shadow survives; `cornerRadius`
-            // rounds the fill, and the glyph never reaches the corners.
-            layer?.masksToBounds = false
-            // Via `NSView.shadow`, not `layer.shadow*` — see
-            // `PeekContainerView` for why direct layer writes don't survive.
-            let chipShadow = NSShadow()
-            chipShadow.shadowColor = NSColor.black.withAlphaComponent(0.18)
-            chipShadow.shadowBlurRadius = 4
-            chipShadow.shadowOffset = NSSize(width: 0, height: -1)
-            shadow = chipShadow
         }
 
         required init?(coder: NSCoder) {
@@ -167,11 +152,13 @@ final class PeekPanelController {
                 func snap(_ value: CGFloat) -> CGFloat { (value * 2).rounded() / 2 }
                 let origin = CGPoint(x: snap(target.x - ink.midX), y: snap(target.y - inkCentreFromTop))
                 let tint = (controlView as? NSButton)?.contentTintColor ?? .labelColor
-                let keepsWhiteGlyph = (controlView as? PeekControlButton)?.usesDarkAppearance == true
-                let color = isHighlighted && !keepsWhiteGlyph
-                    ? (tint.blended(withFraction: 0.3, of: .black) ?? tint) : tint
-                let config = image.symbolConfiguration.applying(NSImage.SymbolConfiguration(paletteColors: [color]))
-                let tinted = image.withSymbolConfiguration(config) ?? image
+                let color = isHighlighted ? tint.withAlphaComponent(tint.alphaComponent * 0.6) : tint
+                let tinted = NSImage(size: image.size, flipped: false) { rect in
+                    image.draw(in: rect)
+                    color.set()
+                    rect.fill(using: .sourceAtop)
+                    return true
+                }
                 tinted.draw(in: NSRect(origin: origin, size: image.size), from: .zero,
                             operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             }
@@ -255,45 +242,61 @@ final class PeekPanelController {
             updateColors()
         }
 
-        /// Re-resolves the glyph, chip and outline. Called on appearance changes and
-        /// whenever the panel is revealed, so a theme switched between peeks
-        /// is picked up.
+        /// Re-resolves the glyph and hover fill. Called on appearance changes
+        /// and whenever the panel is revealed, so a theme switched between
+        /// peeks is picked up.
         func updateColors() {
-            let isDark = usesDarkAppearance
-            let accent = (isHovered ? ThemedColor.themeColorOnHover : ThemedColor.themeColor)
-                .resolve(in: themeHostWindow)
-            contentTintColor = isDark ? .white : accent
-            layer?.borderWidth = isDark ? 1 : 0
-            layer?.borderColor = isDark
-                ? NSColor.white.withAlphaComponent(isHovered ? 0.28 : 0.2).cgColor : nil
-            // The page card's own material, so a control reads as a chip of
-            // the peek rather than as part of the page underneath it.
-            let chip = ThemedColor.contentOverlayBackground.resolve(in: themeHostWindow)
-            layer?.backgroundColor = (isHovered
-                ? chip.blended(withFraction: 0.14, of: accent) ?? chip
-                : chip).cgColor
+            contentTintColor = ThemedColor.textPrimary.resolve(in: themeHostWindow)
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                layer?.backgroundColor = isHovered ? NSColor(resource: .sidebarTabHovered).cgColor : nil
+            }
         }
     }
 
-    /// Transparent strip to the right of the card holding the controls.
-    /// Hit-transparent where no button sits: the strip is page pane like any
-    /// other area around the card, so clicks in the gaps must reach the
-    /// dismiss monitor instead of dying on this view.
-    private final class PeekControlColumnView: NSView {
+    /// The column of controls beside the card: one opaque surface, the
+    /// page card's own, holding the buttons as the Floating Tabs rail does.
+    /// Clicks on it (between buttons too) are clicks on the peek, not on the
+    /// page around it.
+    final class PeekControlColumnView: NSView {
+        weak var themeHostWindow: NSWindow?
+
         override init(frame frameRect: NSRect) {
             super.init(frame: frameRect)
             wantsLayer = true
             clipsToBounds = false
+            layer?.cornerRadius = PeekPanelController.columnCornerRadius
+            layer?.cornerCurve = .continuous
             layer?.masksToBounds = false
+            layer?.borderWidth = 1
+            updateColors()
         }
 
         required init?(coder: NSCoder) {
             fatalError("init(coder:) has not been implemented")
         }
 
-        override func hitTest(_ point: NSPoint) -> NSView? {
-            let hit = super.hitTest(point)
-            return hit === self ? nil : hit
+        override func layout() {
+            super.layout()
+            layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: PeekPanelController.columnCornerRadius,
+                                       cornerHeight: PeekPanelController.columnCornerRadius, transform: nil)
+        }
+
+        override func viewDidChangeEffectiveAppearance() {
+            super.viewDidChangeEffectiveAppearance()
+            updateColors()
+        }
+
+        func updateColors() {
+            let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let surface = NSShadow()
+            surface.shadowColor = NSColor.black.withAlphaComponent(isDark ? 0.5 : 0.22)
+            surface.shadowBlurRadius = 8
+            surface.shadowOffset = NSSize(width: 0, height: -2)
+            shadow = surface
+            effectiveAppearance.performAsCurrentDrawingAppearance { [self] in
+                layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+                layer?.borderColor = ThemedColor.border.resolve(in: themeHostWindow).cgColor
+            }
         }
     }
 
@@ -305,20 +308,24 @@ final class PeekPanelController {
     /// Narrowest panel a smaller size shrinks to on a narrow window; below
     /// it the margins give way first.
     private static let minReducedPaneWidth: CGFloat = 480
-    private static let paneVerticalInset: CGFloat = 0
+    /// Gap above and below the panel, as at its sides: it floats in front
+    /// of the page rather than running into the card's edges.
+    private static let paneVerticalInset: CGFloat = 20
     /// Gap between a shown header row and the panel beneath it: room for the
     /// card's shadow to fade before it reaches the row.
     private static let headerClearance: CGFloat = 6
     static let cornerRadius: CGFloat = 12
 
-    /// The card carries no chrome of its own (Arc's peek layout): the page
-    /// fills it edge to edge and the controls live in a transparent strip the
-    /// panel window keeps to the card's right, over the page pane.
+    /// The card carries no chrome of its own: the page fills it edge to edge
+    /// and the controls live in a column the panel keeps to the card's
+    /// right, over the page pane.
     private static let controlGutterWidth: CGFloat = 48
-    private static let controlButtonSize: CGFloat = 32
-    private static let controlCornerRadius: CGFloat = 8
-    private static let controlSpacing: CGFloat = 6
-    private static let controlTopInset: CGFloat = 6
+    private static let controlButtonSize: CGFloat = 30
+    private static let controlCornerRadius: CGFloat = 7
+    private static let controlSpacing: CGFloat = 2
+    /// Padding inside the column around its buttons.
+    private static let controlTopInset: CGFloat = 4
+    static let columnCornerRadius: CGFloat = 11
 
     /// Margins position the card and controls without changing the page inset.
     /// The root remains unclipped so shadows can extend beyond these margins.
@@ -367,8 +374,6 @@ final class PeekPanelController {
     private var controlButtons: [NSButton] = []
     /// Shown while the hosted page is readable or already has a reader up
     /// (so the same button closes it).
-    private weak var readerButton: NSButton?
-    private var controlVisibility: AnyCancellable?
     /// Fires after every relayout: a reader covering the card has to follow
     /// it, and a card moved inside the overlay posts no frame change.
     var onLayout: (() -> Void)?
@@ -517,7 +522,6 @@ final class PeekPanelController {
             make.edges.equalToSuperview()
         }
         PageOverlayDevToolsDock.mount(tab, in: webHostView)
-        bindControlVisibility(to: tab, in: browserState)
 
         reveal(focusContent: true, flyIn: flyIn)
     }
@@ -657,32 +661,6 @@ final class PeekPanelController {
         browserState?.openPeekAsSplitWithOpener(peekTabId: tab.guid)
     }
 
-    @objc private func readerButtonClicked(_ sender: Any?) {
-        guard let tab = hostedTab, let browserState else { return }
-        MainActor.assumeIsolated {
-            browserState.toggleReaderView(for: tab, from: .peekPanel)
-        }
-    }
-
-    private func bindControlVisibility(to tab: Tab, in browserState: BrowserState) {
-        // The id, not the tab: a hidden panel keeps this subscription, and
-        // must not keep a closed peek's Tab alive with it.
-        let tabId = tab.guid
-        controlVisibility = tab.$isReaderOfferable
-            .combineLatest(browserState.readerOverlayState.$readersByOrigin)
-            .map { offerable, readers in offerable || readers[tabId] != nil }
-            .removeDuplicates()
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] shown in
-                self?.setReaderButtonShown(shown)
-            }
-    }
-
-    private func setReaderButtonShown(_ shown: Bool) {
-        readerButton?.isHidden = !shown
-        restackControlButtons()
-    }
-
     /// Chains the visible control buttons top-down: a hidden button leaves
     /// the chain rather than a gap in the column.
     private func restackControlButtons() {
@@ -706,7 +684,7 @@ final class PeekPanelController {
         // The column is only as tall as its buttons; the rest of the strip
         // beside the card stays empty page pane.
         previous?.snp.makeConstraints { make in
-            make.bottom.equalToSuperview()
+            make.bottom.equalToSuperview().inset(Self.controlTopInset)
         }
     }
 
@@ -746,6 +724,7 @@ final class PeekPanelController {
     /// Clear interaction state from the previous presentation and re-apply
     /// the theme, which can change while no peek is up.
     private func refreshControlTints() {
+        controlColumn.updateColors()
         for button in controlColumn.subviews.compactMap({ $0 as? PeekControlButton }) {
             button.resetInteractionState()
         }
@@ -757,8 +736,6 @@ final class PeekPanelController {
         setHostedPeekPresented(false)
         webHostView.subviews.forEach { $0.removeFromSuperview() }
         hostedTab = nil
-        controlVisibility = nil
-        setReaderButtonShown(false)
     }
 
     // MARK: - Presentation transitions
@@ -964,6 +941,10 @@ final class PeekPanelController {
         imageView.layer?.masksToBounds = true
         card.addSubview(imageView)
         if source === rootView {
+            let column = PeekControlColumnView(frame: source.convert(controlColumn.bounds, from: controlColumn))
+            column.themeHostWindow = parentWindow
+            snapshot.addSubview(column)
+            column.updateColors()
             for button in controlButtons where !button.isHidden {
                 let control = PeekControlButton(frame: source.convert(button.bounds, from: button))
                 control.bezelStyle = .regularSquare
@@ -1053,14 +1034,15 @@ final class PeekPanelController {
 
     private func buildControls() {
         rootView.addSubview(controlColumn)
+        controlColumn.themeHostWindow = parentWindow
         controlColumn.snp.makeConstraints { make in
             make.top.equalToSuperview().inset(Self.verticalShadowMargin)
             make.trailing.equalToSuperview().inset(Self.shadowMargin)
-            make.width.equalTo(Self.controlGutterWidth)
+            make.width.equalTo(Self.controlButtonSize + Self.controlTopInset * 2)
         }
 
         let closeButton = makeControlButton(
-            symbolName: "xmark",
+            symbolName: "x-mark",
             tooltip: NSLocalizedString(
                 "peek.panel.closeButtonTooltip",
                 value: "Close",
@@ -1074,7 +1056,7 @@ final class PeekPanelController {
             comment: "Peek popup panel - Tooltip of the button that converts the floating page preview into a regular tab"
         )
         let expandButton = makeControlButton(
-            symbolName: "arrow.up.left.and.arrow.down.right",
+            symbolName: "arrows-pointing-out",
             tooltip: expandTooltip,
             action: #selector(expandButtonClicked(_:))
         )
@@ -1087,7 +1069,7 @@ final class PeekPanelController {
             }
         }
         let splitButton = makeControlButton(
-            symbolName: "rectangle.split.2x1",
+            symbolName: "view-columns",
             tooltip: NSLocalizedString(
                 "peek.panel.splitButtonTooltip",
                 value: "Open as Split View",
@@ -1095,29 +1077,7 @@ final class PeekPanelController {
             ),
             action: #selector(splitButtonClicked(_:))
         )
-        let readerTooltip = NSLocalizedString(
-            "peek.panel.readerButtonTooltip",
-            value: "Reader View",
-            comment: "Peek popup panel - Tooltip of the button that opens or closes Reader View for the page shown in the floating page preview"
-        )
-        let readerButton = makeControlButton(
-            symbolName: "doc.plaintext",
-            tooltip: readerTooltip,
-            action: #selector(readerButtonClicked(_:))
-        )
-        MainActor.assumeIsolated {
-            readerButton.setCustomTooltip {
-                CommandShortcutTooltipContent(
-                    title: readerTooltip,
-                    command: .PHI_TOGGLE_READER
-                )
-            }
-        }
-        // Hidden until the page is readable.
-        readerButton.isHidden = true
-        self.readerButton = readerButton
-
-        controlButtons = [closeButton, expandButton, splitButton, readerButton]
+        controlButtons = [closeButton, expandButton, splitButton]
         controlButtons.forEach { controlColumn.addSubview($0) }
         restackControlButtons()
     }
@@ -1127,8 +1087,15 @@ final class PeekPanelController {
         button.bezelStyle = .regularSquare
         button.isBordered = false
         button.imagePosition = .imageOnly
-        button.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: tooltip)?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
+        // Heroicons, as the rest of Phi+'s own chrome.
+        let image = MainActor.assumeIsolated { ForkFolderGlyph.image(symbolName) }.map { glyph -> NSImage in
+            let sized = glyph.copy() as! NSImage
+            sized.size = NSSize(width: 16, height: 16)
+            sized.isTemplate = true
+            sized.accessibilityDescription = tooltip
+            return sized
+        }
+        button.image = image
         button.toolTip = tooltip
         button.themeHostWindow = parentWindow
         button.updateColors()

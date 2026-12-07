@@ -428,6 +428,11 @@ final class SplitTabDropContainer: NSView {
 
     private var themeObservation: AnyObject?
 
+    /// What a drag over the page shows (Phi+): marks at the edges a tab can
+    /// open on, and the space it would take as one solid panel. Stands in
+    /// for the glass hint cards, which stay built but never show.
+    private let preview = SplitDropPreviewView()
+
     override init(frame frameRect: NSRect) {
         var builtCards: [DropZone: HintCard] = [:]
         for zone in Self.allCardZones {
@@ -463,6 +468,8 @@ final class SplitTabDropContainer: NSView {
             card.label.layer?.zPosition = 10_000
             card.label.stringValue = zone.labelText
         }
+        addSubview(preview)
+        preview.layer?.zPosition = 10_100
         registerForDraggedTypes([.normalTab, .pinnedTab, .phiBookmark])
         themeObservation = subscribe { [weak self] _, _ in
             self?.applyThemeColors()
@@ -476,6 +483,7 @@ final class SplitTabDropContainer: NSView {
 
     override func layout() {
         super.layout()
+        preview.frame = bounds
         if hintsVisible {
             updateDropHintFrames(transition: nil)
         }
@@ -1542,24 +1550,6 @@ final class SplitTabDropContainer: NSView {
             updateDropHintFrames(transition: nil)
             postHintsVisibility(true)
         }
-        // Suppress implicit fade so the cards snap on rather than fade in.
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        let visible = Set(visibleZones)
-        for (zone, card) in cards {
-            card.whiteOverlay.isHidden = !visible.contains(zone)
-            card.border.isHidden = !visible.contains(zone)
-        }
-        CATransaction.commit()
-        for (zone, card) in cards {
-            let isVisible = visible.contains(zone)
-            card.surface.isHidden = !isVisible
-            if isVisible, card.glass.superview !== card.surface {
-                card.surface.addSubview(card.glass)
-            }
-            card.glass.isHidden = !isVisible
-            card.label.isHidden = !isVisible
-        }
     }
 
     private func hideHighlights() {
@@ -1568,19 +1558,7 @@ final class SplitTabDropContainer: NSView {
         }
         hintsVisible = false
         setActiveDropZone(nil)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for card in cards.values {
-            card.whiteOverlay.isHidden = true
-            card.border.isHidden = true
-        }
-        CATransaction.commit()
-        for card in cards.values {
-            card.surface.isHidden = true
-            card.glass.isHidden = true
-            card.glass.removeFromSuperview()
-            card.label.isHidden = true
-        }
+        preview.hide()
     }
 
     /// Updates the active-target mask and pointer-driven create-card geometry.
@@ -1805,6 +1783,59 @@ final class SplitTabDropContainer: NSView {
     }
 
     private func updateDropHintFrames(transition: HintFrameTransition? = nil) {
+        updatePreview()
+    }
+
+    /// Lays the preview out for the drag's current mode and zone.
+    private func updatePreview() {
+        guard hintsVisible else { return preview.hide() }
+        let area = pageAreaProvider?() ?? bounds
+        let page = SplitPaneHostView.paneLayoutRect(
+            in: area,
+            layoutMode: PhiPreferences.GeneralSettings.loadLayoutMode()
+        )
+        var panel: CGRect?
+        if let zone = activeDropZone {
+            switch activeMode {
+            case .create:
+                panel = Self.previewRect(for: zone, in: page)
+            case .pane:
+                panel = hintRects(mode: activeMode, area: area)[zone]
+            }
+        }
+        preview.show(page: page,
+                     marks: activeMode == .create ? Self.allZones : [],
+                     active: activeDropZone,
+                     panel: panel,
+                     label: activeDropZone.map { labelText(for: $0, mode: activeMode) },
+                     symbol: activeDropZone.map { Self.previewSymbol(for: $0, mode: activeMode) },
+                     accent: ThemedColor.themeColor.resolve(in: self),
+                     animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
+
+    /// The half of the page a create-mode drop on `zone` gives the tab.
+    private static func previewRect(for zone: DropZone, in page: CGRect) -> CGRect {
+        switch zone {
+        case .left: return CGRect(x: page.minX, y: page.minY, width: page.width / 2, height: page.height)
+        case .right: return CGRect(x: page.midX, y: page.minY, width: page.width / 2, height: page.height)
+        case .top: return CGRect(x: page.minX, y: page.midY, width: page.width, height: page.height / 2)
+        case .bottom: return CGRect(x: page.minX, y: page.minY, width: page.width, height: page.height / 2)
+        case .pane, .insert: return page
+        }
+    }
+
+    private static func previewSymbol(for zone: DropZone, mode: Mode) -> String {
+        switch zone {
+        case .left: return "rectangle.lefthalf.inset.filled"
+        case .right: return "rectangle.righthalf.inset.filled"
+        case .top: return "rectangle.tophalf.inset.filled"
+        case .bottom: return "rectangle.bottomhalf.inset.filled"
+        case .pane: return "arrow.left.arrow.right"
+        case .insert: return "plus"
+        }
+    }
+
+    private func updateGlassHintFrames(transition: HintFrameTransition? = nil) {
         let area = pageAreaProvider?() ?? bounds
         // Create mode uses independent Figma-proportional cards; replace mode
         // sizes each card to the actual split pane it sits over.
@@ -2093,4 +2124,152 @@ final class SplitTabDropContainer: NSView {
         layer.removeAnimation(forKey: "splitDropHint.bounds")
     }
 
+}
+
+/// The split drop's look in Phi+: in the browser's own terms rather than
+/// glass. Small accent marks sit at the edges a tab can open on; the zone
+/// under the pointer shows the space the tab would take as one solid,
+/// accent-edged panel saying what the drop does. Presentation only.
+private final class SplitDropPreviewView: NSView {
+    private static let markLength: CGFloat = 56
+    private static let markThickness: CGFloat = 4
+    private static let markInset: CGFloat = 10
+    private static let panelInset: CGFloat = 8
+    private static let panelCornerRadius: CGFloat = 12
+
+    private var marks: [SplitTabDropContainer.DropZone: CALayer] = [:]
+    private let panel = NSView()
+    private let icon = NSImageView()
+    private let label = NSTextField(labelWithString: "")
+    private var panelShown = false
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        isHidden = true
+        for zone in [SplitTabDropContainer.DropZone.left, .right, .top, .bottom] {
+            let mark = CALayer()
+            mark.cornerRadius = Self.markThickness / 2
+            mark.isHidden = true
+            layer?.addSublayer(mark)
+            marks[zone] = mark
+        }
+        panel.wantsLayer = true
+        panel.layer?.cornerRadius = Self.panelCornerRadius
+        panel.layer?.cornerCurve = .continuous
+        panel.layer?.borderWidth = 1.5
+        panel.alphaValue = 0
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.18)
+        shadow.shadowBlurRadius = 12
+        shadow.shadowOffset = NSSize(width: 0, height: -3)
+        panel.shadow = shadow
+        addSubview(panel)
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        label.font = .systemFont(ofSize: 13, weight: .semibold)
+        label.alignment = .center
+        label.lineBreakMode = .byTruncatingTail
+        panel.addSubview(icon)
+        panel.addSubview(label)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func show(page: CGRect,
+              marks shownMarks: [SplitTabDropContainer.DropZone],
+              active: SplitTabDropContainer.DropZone?,
+              panel panelRect: CGRect?,
+              label text: String?,
+              symbol: String?,
+              accent: NSColor,
+              animated: Bool) {
+        isHidden = false
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (zone, mark) in marks {
+            mark.isHidden = !shownMarks.contains(zone) || zone == active
+            mark.backgroundColor = accent.withAlphaComponent(0.6).cgColor
+            mark.frame = Self.markRect(for: zone, in: page)
+        }
+        CATransaction.commit()
+
+        guard let panelRect, let text, let symbol else { return hidePanel(animated: animated) }
+        let frame = panelRect.insetBy(dx: Self.panelInset, dy: Self.panelInset).integral
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            let base = NSColor.windowBackgroundColor
+            panel.layer?.backgroundColor = (base.blended(withFraction: 0.12, of: accent) ?? base)
+                .withAlphaComponent(0.94).cgColor
+            panel.layer?.borderColor = accent.cgColor
+        }
+        label.stringValue = text
+        label.textColor = ThemedColor.textPrimary.resolve(in: self)
+        icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 22, weight: .medium))
+        icon.contentTintColor = accent
+        let wasShown = panelShown
+        panelShown = true
+        if !wasShown || !animated {
+            panel.frame = frame
+            layoutContent()
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = animated ? 0.18 : 0
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            context.allowsImplicitAnimation = true
+            if wasShown {
+                panel.animator().frame = frame
+            }
+            panel.animator().alphaValue = 1
+            layoutContent(in: frame.size)
+        }
+    }
+
+    func hide() {
+        hidePanel(animated: false)
+        isHidden = true
+    }
+
+    private func hidePanel(animated: Bool) {
+        guard panelShown else { return }
+        panelShown = false
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = animated ? 0.12 : 0
+            panel.animator().alphaValue = 0
+        }
+    }
+
+    /// Icon over label, centred in the panel.
+    private func layoutContent(in size: CGSize? = nil) {
+        let size = size ?? panel.bounds.size
+        let iconSize: CGFloat = 26
+        let labelHeight = ceil(label.intrinsicContentSize.height)
+        let width = max(0, size.width - 24)
+        let total = iconSize + 8 + labelHeight
+        let top = (size.height + total) / 2
+        icon.frame = CGRect(x: (size.width - iconSize) / 2, y: top - iconSize, width: iconSize, height: iconSize)
+        label.frame = CGRect(x: 12, y: top - total, width: width, height: labelHeight)
+    }
+
+    private static func markRect(for zone: SplitTabDropContainer.DropZone, in page: CGRect) -> CGRect {
+        let sideLength = min(markLength, page.height * 0.25)
+        let edgeLength = min(markLength, page.width * 0.25)
+        switch zone {
+        case .left:
+            return CGRect(x: page.minX + markInset, y: page.midY - sideLength / 2, width: markThickness, height: sideLength)
+        case .right:
+            return CGRect(x: page.maxX - markInset - markThickness, y: page.midY - sideLength / 2,
+                          width: markThickness, height: sideLength)
+        case .top:
+            return CGRect(x: page.midX - edgeLength / 2, y: page.maxY - markInset - markThickness,
+                          width: edgeLength, height: markThickness)
+        case .bottom:
+            return CGRect(x: page.midX - edgeLength / 2, y: page.minY + markInset, width: edgeLength, height: markThickness)
+        case .pane, .insert:
+            return .zero
+        }
+    }
 }

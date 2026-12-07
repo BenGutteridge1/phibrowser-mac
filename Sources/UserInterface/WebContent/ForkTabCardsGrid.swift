@@ -15,7 +15,8 @@ import CoreImage
 /// of cards, with the group's name on the outline and its buttons on hover.
 ///
 /// An `NSCollectionView`, so only the tabs in view are built and they are
-/// reused as it scrolls. Tabs drag to reorder, into or out of a group.
+/// reused as it scrolls. Tabs drag to reorder (the others move apart to open
+/// a gap), into or out of a group, or onto another tab to make a split.
 @MainActor
 final class ForkTabCardsGridView: NSView, NSCollectionViewDataSource, NSCollectionViewDelegate,
                                   NSCollectionViewDelegateFlowLayout {
@@ -31,11 +32,20 @@ final class ForkTabCardsGridView: NSView, NSCollectionViewDataSource, NSCollecti
     private weak var state: BrowserState?
     private let scrollView = NSScrollView()
     private let collectionView = ForkTabCardsCollectionView()
-    private let flowLayout = NSCollectionViewFlowLayout()
+    private let flowLayout = ForkTabCardsFlowLayout()
     private let outlines = ForkTabGroupOutlineView()
     private(set) var tabs: [Tab] = []
     private(set) var style: Style
     private var highlightedId: Int?
+    /// A dragged tab held over the middle of this tab would make a split,
+    /// landing on this side of it (as on a sidebar tab row).
+    private var splitTarget: TabSplitDropTarget? {
+        didSet { if splitTarget != oldValue { refreshVisible(animated: true) } }
+    }
+    /// One of these tabs being dragged: its empty slot follows the pointer,
+    /// the other tabs sliding aside, and it lands there. `original` is the
+    /// order to go back to if it's let go somewhere else.
+    private var liveDrag: (tab: Tab, original: [Tab])?
     private var lastContentHeight: CGFloat = 0
 
     var onChoose: ((Tab) -> Void)?
@@ -62,6 +72,7 @@ final class ForkTabCardsGridView: NSView, NSCollectionViewDataSource, NSCollecti
         collectionView.register(ForkTabCardItem.self, forItemWithIdentifier: ForkTabCardItem.identifier)
         collectionView.registerForDraggedTypes([ForkTabManager.tabPasteboardType, ForkTabManager.bookmarkPasteboardType])
         collectionView.setDraggingSourceOperationMask(.move, forLocal: true)
+        collectionView.onDragExit = { [weak self] in self?.dragLeft() }
         collectionView.onLayout = { [weak self] in self?.didLayout() }
         collectionView.addSubview(outlines)
         outlines.state = state
@@ -127,6 +138,12 @@ final class ForkTabCardsGridView: NSView, NSCollectionViewDataSource, NSCollecti
         let new = newTabs.map(\.guid)
         highlightedId = highlighted
         let oldGroups = tabs.map(\.groupToken)
+        // Mid-drag the tabs show where the dragged one would land; the same
+        // tabs in the saved order mustn't pull them back.
+        if liveDrag != nil, Set(old) == Set(new) {
+            refreshVisible()
+            return
+        }
         guard old != new else {
             tabs = newTabs
             // A list's group rows keep room for the outline: their heights
@@ -157,21 +174,29 @@ final class ForkTabCardsGridView: NSView, NSCollectionViewDataSource, NSCollecti
     }
 
     /// Re-renders the tabs in view (numbers, highlight, previews).
-    func refreshVisible() {
+    func refreshVisible(animated: Bool = false) {
         for item in collectionView.visibleItems() {
             guard let card = item as? ForkTabCardItem,
                   let path = collectionView.indexPath(for: item), path.item < tabs.count else { continue }
-            configure(card, at: path.item)
+            configure(card, at: path.item, animated: animated)
         }
         updateOutlines()
     }
 
-    private func configure(_ card: ForkTabCardItem, at index: Int) {
+    private func configure(_ card: ForkTabCardItem, at index: Int, animated: Bool = false) {
         let tab = tabs[index]
         let extras = listExtras(at: index)
         card.configure(tab, style: style, highlighted: tab.guid == highlightedId,
                        anyHighlighted: highlightedId != nil, topRoom: extras.top, bottomRoom: extras.bottom,
                        state: state)
+        card.setSplitDropSide(splitTarget?.tabId == tab.guid ? splitTarget?.side : nil, animated: animated)
+        // Reordering, a faint copy of the dragged tab stays in the tabs,
+        // sliding with them to where it would land (AppKit hides it for the
+        // drag; the picture under the pointer is the tab itself). Over
+        // another tab, to split with it, it leaves.
+        let isDragged = liveDrag?.tab === tab
+        card.view.isHidden = false
+        card.view.alphaValue = isDragged ? (splitTarget != nil ? 0 : 0.4) : 1
     }
 
     func scrollToTab(_ guid: Int) {
@@ -218,6 +243,14 @@ final class ForkTabCardsGridView: NSView, NSCollectionViewDataSource, NSCollecti
         tabs.count
     }
 
+    /// Nothing for AppKit's drop bar, should it still ask for one.
+    func collectionView(_ collectionView: NSCollectionView, viewForSupplementaryElementOfKind kind: NSCollectionView.SupplementaryElementKind,
+                        at indexPath: IndexPath) -> NSView {
+        let view = NSView()
+        view.isHidden = true
+        return view
+    }
+
     func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
         let item = collectionView.makeItem(withIdentifier: ForkTabCardItem.identifier, for: indexPath)
         if let card = item as? ForkTabCardItem, indexPath.item < tabs.count {
@@ -240,24 +273,171 @@ final class ForkTabCardsGridView: NSView, NSCollectionViewDataSource, NSCollecti
     // MARK: Drag to reorder, group and ungroup
 
     func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath) -> NSPasteboardWriting? {
-        guard indexPath.item < tabs.count else { return nil }
-        let item = NSPasteboardItem()
-        item.setString(String(tabs[indexPath.item].guid), forType: ForkTabManager.tabPasteboardType)
-        return item
+        guard indexPath.item < tabs.count, let state else { return nil }
+        return ForkTabManager.pasteboardItem(for: tabs[indexPath.item], windowId: state.windowId)
     }
 
     func collectionView(_ collectionView: NSCollectionView, validateDrop draggingInfo: NSDraggingInfo,
                         proposedIndexPath proposedDropIndexPath: AutoreleasingUnsafeMutablePointer<NSIndexPath>,
                         dropOperation proposedDropOperation: UnsafeMutablePointer<NSCollectionView.DropOperation>) -> NSDragOperation {
         let bookmark = draggedBookmark(draggingInfo)
-        guard draggedTab(draggingInfo) != nil || (bookmark.map { !$0.isFolder } ?? false) else { return [] }
+        let dragged = draggedTab(draggingInfo)
+        guard dragged != nil || (bookmark.map { !$0.isFolder } ?? false) else {
+            splitTarget = nil
+            return []
+        }
+        if let dragged, let target = splitCandidate(for: dragged, at: draggingInfo) {
+            splitTarget = target.target
+            proposedDropIndexPath.pointee = NSIndexPath(forItem: target.index, inSection: 0)
+            proposedDropOperation.pointee = .on
+            return .move
+        }
+        splitTarget = nil
+        if let dragged, let drag = liveDrag, drag.tab === dragged {
+            followPointer(with: dragged, at: draggingInfo)
+            let slot = tabs.firstIndex { $0 === dragged } ?? 0
+            proposedDropIndexPath.pointee = NSIndexPath(forItem: slot, inSection: 0)
+            proposedDropOperation.pointee = .before
+            return .move
+        }
         if proposedDropOperation.pointee == .on { proposedDropOperation.pointee = .before }
         return .move
+    }
+
+    // MARK: Live reorder
+
+    func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession,
+                        willBeginAt screenPoint: NSPoint, forItemsAt indexPaths: Set<IndexPath>) {
+        guard let path = indexPaths.first, path.item < tabs.count else { return }
+        // A let-go that lands nowhere puts the tab straight back rather than
+        // waiting for the image to slide home first.
+        session.animatesToStartingPositionsOnCancelOrFail = false
+        liveDrag = (tabs[path.item], tabs)
+        refreshVisible()
+    }
+
+    /// The card drawn from its layers: `cacheDisplay` draws a layer-backed
+    /// card blank.
+    static func snapshot(of view: NSView) -> NSImage? {
+        guard let layer = view.layer, view.bounds.width > 0, view.bounds.height > 0 else { return nil }
+        let scale = view.window?.backingScaleFactor ?? 2
+        let width = Int((view.bounds.width * scale).rounded(.up))
+        let height = Int((view.bounds.height * scale).rounded(.up))
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.scaleBy(x: scale, y: scale)
+        if layer.contentsAreFlipped() || view.isFlipped {
+            context.translateBy(x: 0, y: view.bounds.height)
+            context.scaleBy(x: 1, y: -1)
+        }
+        view.effectiveAppearance.performAsCurrentDrawingAppearance { layer.render(in: context) }
+        guard let cgImage = context.makeImage() else { return nil }
+        return NSImage(cgImage: cgImage, size: view.bounds.size)
+    }
+
+    func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession,
+                        endedAt screenPoint: NSPoint, dragOperation operation: NSDragOperation) {
+        dragLeft()
+        liveDrag = nil
+        refreshVisible()
+    }
+
+    /// The dragged tab's slot moves to the edge of the tab under the
+    /// pointer that the pointer is nearer.
+    private func followPointer(with dragged: Tab, at info: NSDraggingInfo) {
+        let point = collectionView.convert(info.draggingLocation, from: nil)
+        guard let path = collectionView.indexPathForItem(at: point), path.item < tabs.count,
+              tabs[path.item] !== dragged,
+              let frame = collectionView.layoutAttributesForItem(at: path)?.frame,
+              let from = tabs.firstIndex(where: { $0 === dragged }) else { return }
+        let past = style == .cards ? point.x >= frame.midX : point.y >= frame.midY
+        var to = past ? path.item + 1 : path.item
+        if from < to { to -= 1 }
+        moveLive(from: from, to: to)
+    }
+
+    private func moveLive(from: Int, to: Int) {
+        guard from != to, tabs.indices.contains(from), tabs.indices.contains(to) else { return }
+        tabs.insert(tabs.remove(at: from), at: to)
+        let move = {
+            self.collectionView.moveItem(at: IndexPath(item: from, section: 0), to: IndexPath(item: to, section: 0))
+            if self.style == .list { self.flowLayout.invalidateLayout() }
+        }
+        guard !ForkTabCardsAnimation.isOff else {
+            move()
+            refreshVisible()
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            collectionView.animator().performBatchUpdates(move) { [weak self] _ in
+                self?.refreshVisible()
+                self?.updateOutlines()
+            }
+        }
+    }
+
+    /// The drag left the tabs (or ended without landing here): no split is
+    /// shown, and the tabs go back to their order.
+    private func dragLeft() {
+        splitTarget = nil
+        guard let drag = liveDrag, let from = tabs.firstIndex(where: { $0 === drag.tab }),
+              let to = drag.original.firstIndex(where: { $0 === drag.tab }) else { return }
+        moveLive(from: from, to: to)
+    }
+
+    /// The tab under the pointer, when the pointer is over its middle and
+    /// the dragged tab can make a split with it (or join its split). The
+    /// edges stay for reordering.
+    private func splitCandidate(for dragged: Tab, at info: NSDraggingInfo)
+        -> (target: TabSplitDropTarget, index: Int)? {
+        guard let state else { return nil }
+        let point = collectionView.convert(info.draggingLocation, from: nil)
+        guard let path = collectionView.indexPathForItem(at: point), path.item < tabs.count,
+              let frame = collectionView.layoutAttributesForItem(at: path)?.frame else { return nil }
+        let target = tabs[path.item]
+        let extras = listExtras(at: path.item)
+        let surface = NSRect(x: frame.minX, y: frame.minY + extras.top, width: frame.width,
+                             height: frame.height - extras.top - extras.bottom)
+        let middle = style == .cards
+            ? surface.insetBy(dx: surface.width * 0.2, dy: surface.height * 0.15)
+            : surface.insetBy(dx: 0, dy: surface.height * 0.25)
+        guard target !== dragged, middle.contains(point),
+              dragged.groupToken == target.groupToken,
+              state.splitGroup(forTabId: dragged.guid) == nil else { return nil }
+        if let group = state.splitGroup(forTabId: target.guid),
+           !state.canAddNormalTabToSplit(group.id, tabId: dragged.guid) {
+            return nil
+        }
+        let side: TabSplitDropSide = point.x < surface.midX ? .left : .right
+        return (TabSplitDropTarget(tabId: target.guid, side: side), path.item)
+    }
+
+    /// Makes the split a drop on a tab's middle asked for.
+    private func performSplit(_ dragged: Tab, _ target: TabSplitDropTarget, in state: BrowserState) -> Bool {
+        if let group = state.splitGroup(forTabId: target.tabId),
+           let pane = group.tabIds.firstIndex(of: target.tabId) {
+            return state.addTabToSplit(group.id, tabId: dragged.guid, slot: pane + (target.side == .right ? 1 : 0))
+        }
+        return state.createSplit(
+            leftTabId: target.side == .left ? dragged.guid : target.tabId,
+            rightTabId: target.side == .left ? target.tabId : dragged.guid,
+            layout: .vertical,
+            anchorTabId: target.tabId
+        ) != nil
     }
 
     func collectionView(_ collectionView: NSCollectionView, acceptDrop draggingInfo: NSDraggingInfo,
                         indexPath: IndexPath, dropOperation: NSCollectionView.DropOperation) -> Bool {
         guard let state else { return false }
+        let split = splitTarget
+        splitTarget = nil
+        if dropOperation == .on, let split, let dragged = draggedTab(draggingInfo) {
+            liveDrag = nil
+            return performSplit(dragged, split, in: state)
+        }
         let target = indexPath.item
         // A bookmark dragged out of a folder: an ordinary tab again, where it
         // was dropped.
@@ -271,8 +451,17 @@ final class ForkTabCardsGridView: NSView, NSCollectionViewDataSource, NSCollecti
               let from = state.normalTabs.firstIndex(where: { $0 === tab }) else { return false }
         // The neighbours the tab lands between decide its group: inside a
         // group (both neighbours in it), it joins; otherwise it leaves one.
-        let before = target > 0 && target - 1 < tabs.count ? tabs[target - 1] : nil
-        let after = target < tabs.count ? tabs[target] : nil
+        let before: Tab?
+        let after: Tab?
+        if let drag = liveDrag, drag.tab === tab, let slot = tabs.firstIndex(where: { $0 === tab }) {
+            // Already shown where it lands.
+            before = slot > 0 ? tabs[slot - 1] : nil
+            after = slot + 1 < tabs.count ? tabs[slot + 1] : nil
+            liveDrag = nil
+        } else {
+            before = target > 0 && target - 1 < tabs.count ? tabs[target - 1] : nil
+            after = target < tabs.count ? tabs[target] : nil
+        }
         let to = after.flatMap { a in state.normalTabs.firstIndex(where: { $0 === a }) }
             ?? before.flatMap { b in state.normalTabs.firstIndex(where: { $0 === b }).map { $0 + 1 } }
             ?? state.normalTabs.count
@@ -316,6 +505,18 @@ final class ForkTabCardsCollectionView: NSCollectionView {
     var onLayout: (() -> Void)?
     /// Right-click between the cards: the tab area menu.
     var onBlankMenu: (() -> NSMenu?)?
+    /// A drag left the cards, or ended.
+    var onDragExit: (() -> Void)?
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        super.draggingExited(sender)
+        onDragExit?()
+    }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        super.draggingEnded(sender)
+        onDragExit?()
+    }
 
     override func menu(for event: NSEvent) -> NSMenu? {
         onBlankMenu?()
@@ -579,7 +780,23 @@ final class ForkTabCardItem: NSCollectionViewItem {
     private var topRoom: CGFloat = 0
     private var bottomRoom: CGFloat = 0
     private var faviconImage: NSImage?
+    /// A dragged tab would land on this side of the tab, as a split: the
+    /// tab makes room for it, as a sidebar row does.
+    private var splitDropSide: TabSplitDropSide?
+    private var splitPlaceholder: SideTabSplitPlaceholderView?
+    private static let splitGap: CGFloat = 4
     var onClick: (() -> Void)?
+
+    /// The picture under the pointer while the tab is dragged: the whole
+    /// card. AppKit's own is built from `imageView` and `textField`, which
+    /// this item doesn't use, so it dragged nothing visible.
+    override var draggingImageComponents: [NSDraggingImageComponent] {
+        guard let image = ForkTabCardsGridView.snapshot(of: view) else { return [] }
+        let component = NSDraggingImageComponent(key: .icon)
+        component.contents = image
+        component.frame = view.bounds
+        return [component]
+    }
 
     override func loadView() {
         view = card
@@ -744,9 +961,48 @@ final class ForkTabCardItem: NSCollectionViewItem {
 
     private var iconSlot: NSRect = .zero
 
+    func setSplitDropSide(_ side: TabSplitDropSide?, animated: Bool) {
+        guard side != splitDropSide else { return }
+        splitDropSide = side
+        if side != nil, splitPlaceholder == nil {
+            let placeholder = SideTabSplitPlaceholderView()
+            placeholder.layer?.cornerRadius = style == .cards ? 10 : 8
+            placeholder.alphaValue = 0
+            card.addSubview(placeholder, positioned: .below, relativeTo: card.surface)
+            splitPlaceholder = placeholder
+            layoutCard()
+        }
+        guard animated else {
+            splitPlaceholder?.alphaValue = side == nil ? 0 : 1
+            layoutCard()
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            context.allowsImplicitAnimation = true
+            splitPlaceholder?.animator().alphaValue = side == nil ? 0 : 1
+            layoutCard()
+            card.surface.layoutSubtreeIfNeeded()
+        }
+    }
+
     private func layoutCard() {
         let bounds = card.bounds
-        let surface = NSRect(x: 0, y: topRoom, width: bounds.width, height: max(0, bounds.height - topRoom - bottomRoom))
+        var surface = NSRect(x: 0, y: topRoom, width: bounds.width, height: max(0, bounds.height - topRoom - bottomRoom))
+        if let side = splitDropSide {
+            let half = floor((surface.width - Self.splitGap) / 2)
+            let other = surface.width - half - Self.splitGap
+            if side == .left {
+                splitPlaceholder?.frame = NSRect(x: 0, y: surface.minY, width: half, height: surface.height)
+                surface = NSRect(x: half + Self.splitGap, y: surface.minY, width: other, height: surface.height)
+            } else {
+                splitPlaceholder?.frame = NSRect(x: other + Self.splitGap, y: surface.minY, width: half, height: surface.height)
+                surface.size.width = other
+            }
+        } else if let splitPlaceholder {
+            splitPlaceholder.frame = surface.insetBy(dx: surface.width / 4, dy: 0)
+        }
         card.surface.frame = surface
         let inner = card.surface.bounds
         if style == .cards {
@@ -806,6 +1062,8 @@ final class ForkTabCardItem: NSCollectionViewItem {
 
     override func prepareForReuse() {
         super.prepareForReuse()
+        splitDropSide = nil
+        splitPlaceholder?.alphaValue = 0
         cancellables.removeAll()
         tab = nil
         preview.image = nil
@@ -895,4 +1153,18 @@ final class ForkTabCardView: NSView {
     }
 
     override var mouseDownCanMoveWindow: Bool { false }
+}
+
+/// The flow layout without AppKit's bar marking where a drop lands: the
+/// tabs sliding aside show it.
+private final class ForkTabCardsFlowLayout: NSCollectionViewFlowLayout {
+    override func layoutAttributesForInterItemGap(before indexPath: IndexPath) -> NSCollectionViewLayoutAttributes? {
+        nil
+    }
+
+    override func layoutAttributesForSupplementaryView(ofKind elementKind: NSCollectionView.SupplementaryElementKind,
+                                                       at indexPath: IndexPath) -> NSCollectionViewLayoutAttributes? {
+        guard elementKind != NSCollectionView.elementKindInterItemGapIndicator else { return nil }
+        return super.layoutAttributesForSupplementaryView(ofKind: elementKind, at: indexPath)
+    }
 }

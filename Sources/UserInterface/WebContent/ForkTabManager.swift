@@ -18,6 +18,16 @@ final class ForkTabManager: NSObject {
     nonisolated static let tabPasteboardType = NSPasteboard.PasteboardType("com.bengutteridge.phiplus.tabManagerTab")
     nonisolated static let bookmarkPasteboardType = NSPasteboard.PasteboardType("com.bengutteridge.phiplus.tabManagerBookmark")
 
+    /// A dragged tab: the panes' own type, plus the sidebar's, so the page
+    /// takes it as a split too (`SplitTabDropContainer`).
+    static func pasteboardItem(for tab: Tab, windowId: Int) -> NSPasteboardItem {
+        let item = NSPasteboardItem()
+        item.setString(String(tab.guid), forType: tabPasteboardType)
+        item.setString(String(tab.guid), forType: .normalTab)
+        item.setString(String(windowId), forType: .sourceWindowId)
+        return item
+    }
+
     /// The layout is on: Performance with the Floating Tabs choice.
     nonisolated static var isLayoutActive: Bool {
         ForkSettings.floatingTabsLayout && PhiPreferences.GeneralSettings.loadLayoutMode() == .performance
