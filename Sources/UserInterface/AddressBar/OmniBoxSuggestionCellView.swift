@@ -333,6 +333,7 @@ class OmniBoxSuggestionCellView: NSTableCellView {
         
         let isBuiltInIcon: Bool = {
             guard let suggestion else { return false }
+            if OmniSuggestionIconProvier.drawsTintedIcons { return true }
             if suggestion.faviconPageURL != nil || suggestion.keywordSearchFaviconURL != nil { return false }
             return suggestion.iconName != nil || suggestion.iconURL == nil || (suggestion.iconURL?.isEmpty ?? false)
         }()

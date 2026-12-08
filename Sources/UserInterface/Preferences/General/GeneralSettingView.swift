@@ -22,6 +22,8 @@ enum AppLanguageAnalytics {
 enum NewTabBehaviour: String, CaseIterable, Identifiable {
     case newTabPage
     case omnibox
+    /// Fork: the omnibox as a bar docked at the bottom of the window.
+    case dockedSearch
     
     var id: String { rawValue }
     
@@ -31,6 +33,8 @@ enum NewTabBehaviour: String, CaseIterable, Identifiable {
             return NSLocalizedString("settings.general.newTabShortcut.newTabPageOption", value: "New Tab Page", comment: "General settings - Option to open New Tab Page when pressing ⌘+T")
         case .omnibox:
             return NSLocalizedString("settings.general.newTabShortcut.addressBarOption", value: "Omnibox", comment: "General settings - Option to open Omnibox search when pressing ⌘+T")
+        case .dockedSearch:
+            return "Docked search bar"
         }
     }
 }
@@ -447,10 +451,16 @@ private struct BrowsingSectionView: View {
     @AppStorage(PhiPreferences.GeneralSettings.newTabsAtTop.rawValue)
     private var newTabsAtTop: Bool = PhiPreferences.GeneralSettings.newTabsAtTop.defaultValue
 
+    @AppStorage(ForkSettings.Key.omniboxDocked) private var omniboxDocked = false
+    @AppStorage(ForkSettings.Key.omniboxDockPosition) private var dockPosition = OmniboxDockPosition.bottomCenter.rawValue
+
     private var selectedBehavior: Binding<NewTabBehaviour> {
         Binding(
-            get: { openNewTabPageOnCmdT ? .newTabPage : .omnibox },
-            set: { openNewTabPageOnCmdT = ($0 == .newTabPage) }
+            get: { openNewTabPageOnCmdT ? .newTabPage : (omniboxDocked ? .dockedSearch : .omnibox) },
+            set: {
+                openNewTabPageOnCmdT = ($0 == .newTabPage)
+                omniboxDocked = ($0 == .dockedSearch)
+            }
         )
     }
 
@@ -464,12 +474,28 @@ private struct BrowsingSectionView: View {
                     HStack(spacing: 16) {
                         ForEach(NewTabBehaviour.allCases) { behavior in
                             GeneralSttingCardView(
-                                image: Image(newTabImageName(for: behavior)),
+                                image: behavior == .dockedSearch
+                                    ? Image(nsImage: Self.dockedSearchPreview)
+                                    : Image(newTabImageName(for: behavior)),
                                 action: { selectedBehavior.wrappedValue = behavior },
                                 selected: selectedBehavior.wrappedValue == behavior,
                                 title: behavior.displayName
                             )
                         }
+                    }
+                }
+
+                if selectedBehavior.wrappedValue == .dockedSearch {
+                    Divider()
+                    GeneralRowView(title: "Search bar position") {
+                        Picker("", selection: $dockPosition) {
+                            ForEach(OmniboxDockPosition.allCases) { position in
+                                Text(position.title).tag(position.rawValue)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
                     }
                 }
 
@@ -502,9 +528,46 @@ private struct BrowsingSectionView: View {
         switch behavior {
         case .newTabPage:
             return "newtab-ntp"
-        case .omnibox:
+        case .omnibox, .dockedSearch:
             return "newtab-omibar"
         }
+    }
+
+    /// The docked bar's card, drawn to match the other two (a window with a
+    /// field in it): the field a pill at the bottom, the history button
+    /// beside it. Drawn at display time, so it follows light and dark.
+    private static let dockedSearchPreview: NSImage = NSImage(size: NSSize(width: 200, height: 115), flipped: false) { rect in
+        let isDark = NSAppearance.currentDrawing().bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let frame = rect.insetBy(dx: 0.5, dy: 0.5)
+        let window = NSBezierPath(roundedRect: frame, xRadius: 7, yRadius: 7)
+        (isDark ? NSColor(white: 0.2, alpha: 1) : NSColor(white: 0.98, alpha: 1)).setFill()
+        window.fill()
+        (isDark ? NSColor(white: 1, alpha: 0.08) : NSColor(white: 0, alpha: 0.1)).setStroke()
+        window.lineWidth = 1
+        window.stroke()
+        let fieldFill = isDark ? NSColor(white: 0.27, alpha: 1) : NSColor(white: 0.95, alpha: 1)
+        let fieldStroke = isDark ? NSColor(white: 1, alpha: 0.08) : NSColor(white: 0, alpha: 0.1)
+        let field = NSRect(x: 38, y: 14, width: 108, height: 20)
+        let pill = NSBezierPath(roundedRect: field, xRadius: 10, yRadius: 10)
+        fieldFill.setFill(); pill.fill()
+        fieldStroke.setStroke(); pill.stroke()
+        let button = NSBezierPath(ovalIn: NSRect(x: field.maxX + 6, y: field.minY, width: 20, height: 20))
+        fieldFill.setFill(); button.fill()
+        fieldStroke.setStroke(); button.stroke()
+        let glyph = isDark ? NSColor(white: 0.6, alpha: 1) : NSColor(white: 0.55, alpha: 1)
+        let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
+            .applying(.init(paletteColors: [glyph]))
+        if let search = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)?
+            .withSymbolConfiguration(config) {
+            search.draw(in: NSRect(x: field.minX + 7, y: field.midY - search.size.height / 2,
+                                   width: search.size.width, height: search.size.height))
+        }
+        if let eye = NSImage(systemSymbolName: "eye.slash", accessibilityDescription: nil)?
+            .withSymbolConfiguration(config) {
+            eye.draw(in: NSRect(x: field.maxX + 16 - eye.size.width / 2, y: field.midY - eye.size.height / 2,
+                                width: eye.size.width, height: eye.size.height))
+        }
+        return true
     }
 }
 

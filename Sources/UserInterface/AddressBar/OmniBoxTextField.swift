@@ -220,6 +220,9 @@ class OmniBoxTextField: NSView {
         self.stringValue = text
     }
 
+    /// Fork: the docked bar's placeholder matches its smaller text.
+    var placeholderFontSize: CGFloat = 16
+
     func updateSearchPlaceholder(engineName: String?, isChoosingSplitPane: Bool = false) {
         let placeholder: String
         if isChoosingSplitPane {
@@ -231,7 +234,7 @@ class OmniBoxTextField: NSView {
         }
         textFiled.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: [
             .foregroundColor: NSColor.placeholderTextColor,
-            .font: NSFont.systemFont(ofSize: 16)
+            .font: NSFont.systemFont(ofSize: placeholderFontSize)
         ])
     }
     

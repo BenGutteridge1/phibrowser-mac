@@ -57,6 +57,14 @@ final class OmniBoxContainerViewController: NSViewController {
     private var showFromAddressBar: Bool = false
     private weak var addressView: NSView?
     private(set) var hasShown = false
+    /// Fork: docked at the bottom of the window (`ForkSettings.omniboxDocked`).
+    private(set) var isDocked = false
+    private var dockPosition: OmniboxDockPosition = .bottomCenter
+    /// The docked bar's width, without its history button, and its gaps
+    /// from the window's edges (the top one clear of the traffic lights).
+    private let dockedBarWidth: CGFloat = 340
+    private let dockedEdgeInset: CGFloat = 18
+    private let dockedTopInset: CGFloat = 40
     private var needsShowAnimation = false
     private var animationOn = false
     private var presentationGeneration: UInt64 = 0
@@ -261,11 +269,14 @@ final class OmniBoxContainerViewController: NSViewController {
     }
     
     
-    func showOmniBox(fromAddressBar: Bool, addressView: NSView? = nil) {
+    func showOmniBox(fromAddressBar: Bool, addressView: NSView? = nil, docked: Bool = false) {
         presentationGeneration += 1
         omniBoxController?.prepareForPresentation()
         self.addressView = addressView
         showFromAddressBar = fromAddressBar && addressView != nil
+        isDocked = docked && !showFromAddressBar
+        dockPosition = ForkSettings.omniboxDockPosition
+        omniBoxController?.setDocked(isDocked, atTop: dockPosition.isTop)
         needsShowAnimation = true
         omniBoxController?.logOpenTrace(
             stage: "show-omnibox",
@@ -379,7 +390,9 @@ final class OmniBoxContainerViewController: NSViewController {
             
             let scaleAnimation = CABasicAnimation(keyPath: "transform")
             scaleAnimation.fromValue = CATransform3DIdentity
-            scaleAnimation.toValue = createCenterScaleTransform(for: omniBoxView, scale: 1.1)
+            scaleAnimation.toValue = isDocked
+                ? CATransform3DMakeTranslation(0, dockPosition.isTop ? 14 : -14, 0)
+                : createCenterScaleTransform(for: omniBoxView, scale: 1.1)
             scaleAnimation.duration = duration
             scaleAnimation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             
@@ -430,7 +443,10 @@ final class OmniBoxContainerViewController: NSViewController {
         fadeAnimation.timingFunction = CAMediaTimingFunction(name: .easeOut)
 
         let scaleAnimation = CABasicAnimation(keyPath: "transform")
-        scaleAnimation.fromValue = createCenterScaleTransform(for: omniBoxView, scale: 1.2)
+        // Docked, it rises from the bottom edge instead of settling in.
+        scaleAnimation.fromValue = isDocked
+            ? CATransform3DMakeTranslation(0, dockPosition.isTop ? 14 : -14, 0)
+            : createCenterScaleTransform(for: omniBoxView, scale: 1.2)
         scaleAnimation.toValue = CATransform3DIdentity
         scaleAnimation.duration = duration
         scaleAnimation.timingFunction = CAMediaTimingFunction(name: .easeOut)
@@ -748,6 +764,10 @@ final class OmniBoxContainerViewController: NSViewController {
         let parentBounds = view.bounds
         guard parentBounds.width > 0, parentBounds.height > 0 else { return }
         let contentSize = newSize ??  omniBoxController?.contentSize ?? .zero
+        if isDocked {
+            updateDockedFrame(contentHeight: contentSize.height, in: parentBounds)
+            return
+        }
         let anchoredHeight = min(maxOmniBoxHeight, parentBounds.height)
         let actualHeight = min(contentSize.height, anchoredHeight)
         let horizontalInset = min(
@@ -788,6 +808,34 @@ final class OmniBoxContainerViewController: NSViewController {
         }
     }
     
+    /// At `dockPosition` in the page area, growing away from its edge as
+    /// results arrive.
+    private func updateDockedFrame(contentHeight: CGFloat, in parentBounds: NSRect) {
+        guard let omniBoxView = omniBoxController?.view else { return }
+        let accessory = OmniBoxViewController.dockedAccessoryWidth
+        let sidebarWidth = isDetachedFromHostWindow ? 0 : browserState?.sidebarWidth ?? 0
+        let areaMinX = SidebarPosition.isOnRight ? 0 : sidebarWidth
+        let areaWidth = parentBounds.width - sidebarWidth
+        let width = min(dockedBarWidth + accessory, max(areaWidth - dockedEdgeInset * 2, 200))
+        let edge = dockPosition.isTop ? dockedTopInset : dockedEdgeInset
+        let height = min(contentHeight, maxOmniBoxHeight, parentBounds.height - edge)
+        let proposedX: CGFloat
+        switch dockPosition.alignment {
+        case .left: proposedX = areaMinX + dockedEdgeInset
+        case .right: proposedX = areaMinX + areaWidth - dockedEdgeInset - width
+        // Centred on the bar itself, so the button hangs off its right.
+        case .center: proposedX = areaMinX + (areaWidth - width + accessory) / 2
+        }
+        let x = max(0, min(proposedX, parentBounds.width - width))
+        let y = dockPosition.isTop ? parentBounds.height - edge - height : edge
+        let frame = NSRect(x: x, y: y, width: width, height: height)
+        if needsShowAnimation && animationOn {
+            showWithAnimation(frame: frame)
+        } else {
+            omniBoxView.frame = frame
+        }
+    }
+
     private func handleKeyDown(event: NSEvent) -> NSEvent? {
         if event.keyCode == 53 {
             escapeDismissalPanel = view.window

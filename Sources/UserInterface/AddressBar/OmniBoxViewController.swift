@@ -80,16 +80,40 @@ class OmniBoxViewController: NSViewController {
         return view
     }()
 
+    /// Fork: the docked bar (`setDocked`): input at the bottom, results
+    /// above it nearest-first, a history button beside it.
+    private(set) var isDocked = false
+    /// Room the docked layout keeps to the box's right for the button.
+    static let dockedAccessoryWidth: CGFloat = dockedInputHeight + 8
+    private lazy var historyButton: ForkOmniboxHistoryButton = {
+        let button = ForkOmniboxHistoryButton()
+        button.isHidden = true
+        button.onToggle = { [weak self] in self?.toggleSkipsHistory() }
+        return button
+    }()
+
     private let searchEngineBadge = NSView()
     private let searchEngineLabel = NSTextField(labelWithString: "")
     private let keywordHintLabel = NSTextField(labelWithString: "")
     
     private var suggestionViewHeightConstraint: NSLayoutConstraint?
     
-    private let baseHeight: CGFloat = 57
-    private let suggestionRowHeight: CGFloat = 44
+    private let centredBaseHeight: CGFloat = 57
+    /// Fork: docked, a slim pill with compact rows in a card of their own
+    /// above it, `dockedGap` apart.
+    static let dockedInputHeight: CGFloat = 36
+    private let dockedGap: CGFloat = 6
+    /// Docked to the window's top: results drop below the bar in their
+    /// usual order. At the bottom they stack upward, nearest-first.
+    private var dockedAtTop = false
+    private var listRunsUpward: Bool { isDocked && !dockedAtTop }
+    private var baseHeight: CGFloat { isDocked ? Self.dockedInputHeight : centredBaseHeight }
+    private var suggestionRowHeight: CGFloat { isDocked ? 30 : 44 }
     private let maxVisibleSuggestions: Int = 5
-    private let maxSuggestionHeight: CGFloat = 226
+    private var maxSuggestionHeight: CGFloat {
+        isDocked ? CGFloat(maxVisibleSuggestions) * suggestionRowHeight
+            + OmniBoxSuggestionView.topPadding + OmniBoxSuggestionView.bottomPadding + 4 : 226
+    }
     
     var openningFromCurrenTab: Bool { viewModel.opennedFromCurrentTab }
     var showsSwitchToTabHintForTesting: Bool { showsSwitchToTabHint }
@@ -175,16 +199,29 @@ class OmniBoxViewController: NSViewController {
         keywordHintLabel.isHidden = true
         backgroundContainer.addSubview(suggestionView)
         backgroundContainer.addSubview(separatorView)
+        view.addSubview(historyButton)
         setupConstraints()
     }
     
     private func setupConstraints() {
-        backgroundContainer.snp.makeConstraints { make in
-            make.edges.equalToSuperview()
+        layoutForDocking()
+        iconConstraints()
+    }
+
+    /// The box's frame of rows: input on top and results below, or docked,
+    /// results above an input at the bottom with the history button beside.
+    private func layoutForDocking() {
+        backgroundContainer.snp.remakeConstraints { make in
+            make.leading.top.bottom.equalToSuperview()
+            make.trailing.equalToSuperview().offset(isDocked ? -Self.dockedAccessoryWidth : 0)
         }
-        
-        inputeAreaContainer.snp.makeConstraints { make in
-            make.top.leading.trailing.equalToSuperview()
+
+        inputeAreaContainer.snp.remakeConstraints { make in
+            if listRunsUpward {
+                make.bottom.leading.trailing.equalToSuperview()
+            } else {
+                make.top.leading.trailing.equalToSuperview()
+            }
             make.height.equalTo(baseHeight)
             // High, not required: the natural width sizes the freestanding
             // Cmd+L panel (which frames this view at `contentSize`), but the
@@ -195,7 +232,34 @@ class OmniBoxViewController: NSViewController {
             // fighting the frame.
             make.width.equalTo(Self.boxWidth).priority(.high)
         }
-        
+
+        suggestionView.snp.remakeConstraints { make in
+            if listRunsUpward {
+                make.bottom.equalTo(inputeAreaContainer.snp.top).offset(-dockedGap)
+            } else {
+                make.top.equalTo(inputeAreaContainer.snp.bottom).offset(isDocked ? dockedGap : 0)
+            }
+            make.leading.trailing.equalTo(inputeAreaContainer)
+        }
+
+        separatorView.snp.remakeConstraints { make in
+            if isDocked {
+                make.bottom.equalTo(inputeAreaContainer.snp.top)
+            } else {
+                make.top.equalTo(inputeAreaContainer.snp.bottom)
+            }
+            make.leading.trailing.equalToSuperview().inset(18)
+            make.height.equalTo(1)
+        }
+
+        historyButton.snp.remakeConstraints { make in
+            make.trailing.equalToSuperview()
+            make.width.height.equalTo(Self.dockedInputHeight)
+            make.centerY.equalTo(inputeAreaContainer)
+        }
+    }
+
+    private func iconConstraints() {
         iconImageView.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(16)
             make.centerY.equalToSuperview()
@@ -224,19 +288,82 @@ class OmniBoxViewController: NSViewController {
             make.width.lessThanOrEqualTo(200)
         }
         
-        suggestionView.snp.makeConstraints { make in
-            make.top.equalTo(inputeAreaContainer.snp.bottom)
-            make.leading.trailing.equalTo(inputeAreaContainer)
-        }
-        
         suggestionViewHeightConstraint = suggestionView.heightAnchor.constraint(equalToConstant: 0)
         suggestionViewHeightConstraint?.isActive = true
-        
-        separatorView.snp.makeConstraints { make in
-            make.top.equalTo(inputeAreaContainer.snp.bottom)
-            make.leading.trailing.equalToSuperview().inset(18)
-            make.height.equalTo(1)
+    }
+
+    /// Switches between the centred box and the docked bar. Called before
+    /// each opening; the history button starts off every time.
+    func setDocked(_ docked: Bool, atTop: Bool = false) {
+        viewModel.skipsHistory = false
+        historyButton.isOn = false
+        historyButton.isHidden = !docked
+        textField.placeholderFontSize = docked ? 13 : 16
+        applyPlaceholder()
+        guard docked != isDocked || (docked && atTop != dockedAtTop) else { return }
+        isDocked = docked
+        dockedAtTop = docked && atTop
+        suggestionView.isReversed = listRunsUpward
+        suggestionView.rowHeight = suggestionRowHeight
+        separatorView.isHidden = docked
+        styleSurfaces()
+        layoutForDocking()
+        updateSuggestionViewHeight(for: viewModel.state.suggestions.count)
+        view.needsLayout = true
+    }
+
+    /// Centred, one box holds input and results. Docked, the box is only a
+    /// frame, and the pill and the results card are surfaces of their own.
+    private func styleSurfaces() {
+        func surface(_ view: NSView, radius: CGFloat) {
+            view.wantsLayer = true
+            view.phiLayer?.setBackgroundColor(.forkOmniboxBackground)
+            view.layer?.cornerRadius = radius
+            view.layer?.cornerCurve = .continuous
+            view.layer?.borderWidth = 1
+            view.phiLayer?.borderColor = NSColor.black.withAlphaComponent(0.2).cgColor <> NSColor.white.withAlphaComponent(0.2).cgColor
+            view.layer?.masksToBounds = true
         }
+        func plain(_ view: NSView) {
+            view.phiLayer?.setBackgroundColor(.custom(.clear))
+            view.layer?.borderWidth = 0
+            view.layer?.cornerRadius = 0
+        }
+        if isDocked {
+            plain(backgroundContainer)
+            backgroundContainer.clipsToBounds = false
+            surface(inputeAreaContainer, radius: Self.dockedInputHeight / 2)
+            surface(suggestionView, radius: 14)
+        } else {
+            surface(backgroundContainer, radius: 14)
+            backgroundContainer.clipsToBounds = true
+            plain(inputeAreaContainer)
+            plain(suggestionView)
+        }
+    }
+
+    private func toggleSkipsHistory() {
+        viewModel.skipsHistory.toggle()
+        historyButton.isOn = viewModel.skipsHistory
+        applyPlaceholder()
+        focusTextField()
+    }
+
+    /// Docked, an empty results card takes no room and draws nothing.
+    private func updateCorners() {
+        guard isDocked else { return }
+        let showingResults = !suggestionView.isHidden && (suggestionViewHeightConstraint?.constant ?? 0) > 0
+        suggestionView.layer?.borderWidth = showingResults ? 1 : 0
+    }
+
+    private func applyPlaceholder() {
+        textField.updateSearchPlaceholder(engineName: viewModel.selectedSearchEngine?.name,
+                                          isChoosingSplitPane: viewModel.isChoosingSplitPane)
+        guard viewModel.skipsHistory, viewModel.selectedSearchEngine == nil else { return }
+        textField.textFiled.placeholderAttributedString = NSAttributedString(
+            string: "Search without saving to history",
+            attributes: [.foregroundColor: NSColor.placeholderTextColor,
+                         .font: NSFont.systemFont(ofSize: textField.placeholderFontSize)])
     }
     
     private func setupBindings() {
@@ -285,6 +412,7 @@ class OmniBoxViewController: NSViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] isShowing in
                 self?.suggestionView.isHidden = !isShowing
+                self?.updateCorners()
                 if isShowing {
                     let count = self?.viewModel.state.suggestions.count ?? 0
                     self?.logOpenTrace(stage: "suggestions-visible", details: "count=\(count)", once: true)
@@ -349,6 +477,8 @@ class OmniBoxViewController: NSViewController {
     }
     
     func reset() {
+        viewModel.skipsHistory = false
+        historyButton.isOn = false
         viewModel.reset()
     }
 
@@ -387,8 +517,7 @@ class OmniBoxViewController: NSViewController {
     // MARK: - Private Methods
 
     private func updateKeywordSearchUI(engine: OmniBoxKeywordSearchEngine?, hint: OmniBoxKeywordSearchEngine?) {
-        textField.updateSearchPlaceholder(engineName: engine?.name,
-                                          isChoosingSplitPane: viewModel.isChoosingSplitPane)
+        applyPlaceholder()
         if engine != nil {
             iconImageView.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
         }
@@ -453,7 +582,7 @@ class OmniBoxViewController: NSViewController {
         let newHeight = calculateSuggestionViewHeight(for: suggestionCount)
         
         suggestionViewHeightConstraint?.constant = newHeight
-        
+        updateCorners()
         notifyContentSizeChange()
     }
     
@@ -468,7 +597,8 @@ class OmniBoxViewController: NSViewController {
     }
     
     private func notifyContentSizeChange() {
-        let totalHeight = baseHeight + (suggestionViewHeightConstraint?.constant ?? 0)
+        let results = suggestionViewHeightConstraint?.constant ?? 0
+        let totalHeight = baseHeight + results + (isDocked && results > 0 ? dockedGap : 0)
         let newContentSize = NSSize(width: Self.boxWidth, height: totalHeight)
         
         if contentSize != newContentSize {
@@ -499,13 +629,14 @@ extension OmniBoxViewController: OmniBoxTextFieldDelegate {
         return true
     }
 
+    // Docked, the list runs bottom-up from the input, so up goes on down it.
     func omniBoxTextFieldDidReceiveMoveDownEvent(_ textField: OmniBoxTextField) -> Bool {
-        viewModel.selectNextSuggestion()
+        if listRunsUpward { viewModel.selectPreviousSuggestion() } else { viewModel.selectNextSuggestion() }
         return true
     }
     
     func omniBoxTextFieldDidReceiveMoveUpEvent(_ textField: OmniBoxTextField) -> Bool {
-        viewModel.selectPreviousSuggestion()
+        if listRunsUpward { viewModel.selectNextSuggestion() } else { viewModel.selectPreviousSuggestion() }
         return true
     }
     
@@ -541,5 +672,75 @@ extension OmniBoxViewController: OmniBoxSuggestionViewDelegate {
     
     func suggestionView(_ suggestionView: OmniBoxSuggestionView, didDeleteSuggestion suggestion: OmniBoxSuggestion, at index: Int) {
         viewModel.deleteSuggestion(at: index)
+    }
+}
+
+
+/// Fork: the docked bar's round "don't save to history" toggle.
+final class ForkOmniboxHistoryButton: NSView {
+    var onToggle: (() -> Void)?
+    var isOn = false { didSet { updateLook() } }
+    private let icon = NSImageView()
+    private var themeObservation: AnyObject?
+    private var theme: (theme: Theme, appearance: Appearance)?
+    private var isHovered = false { didSet { updateLook() } }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.borderWidth = 1
+        icon.image = NSImage(systemSymbolName: "eye.slash", accessibilityDescription: "Don't save to history")?
+            .withSymbolConfiguration(.init(pointSize: 13, weight: .medium))
+        icon.imageScaling = .scaleNone
+        addSubview(icon)
+        themeObservation = subscribe { [weak self] theme, appearance in
+            self?.theme = (theme, appearance)
+            self?.updateLook()
+        }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                       owner: self, userInfo: nil))
+        setAccessibilityRole(.checkBox)
+        setAccessibilityLabel("Don't save to history")
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layout() {
+        super.layout()
+        icon.frame = bounds
+        layer?.cornerRadius = bounds.height / 2
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+    override func mouseExited(with event: NSEvent) { isHovered = false }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {
+        guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+        onToggle?()
+    }
+    override func accessibilityPerformPress() -> Bool { onToggle?(); return true }
+    override func accessibilityValue() -> Any? { isOn }
+
+    private func updateLook() {
+        let resolve: (ThemedColor) -> NSColor = { color in
+            self.theme.map { color.resolve(theme: $0.theme, appearance: $0.appearance) } ?? color.resolve(in: self)
+        }
+        let isDark = theme?.appearance.isDark ?? (effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
+        if isOn {
+            let fill = resolve(.themeColor)
+            layer?.backgroundColor = fill.cgColor
+            layer?.borderColor = fill.cgColor
+            let rgb = fill.usingColorSpace(.sRGB) ?? fill
+            let luminance = 0.2126 * rgb.redComponent + 0.7152 * rgb.greenComponent + 0.0722 * rgb.blueComponent
+            icon.contentTintColor = luminance > 0.6 ? NSColor.black.withAlphaComponent(0.85) : .white
+        } else {
+            let base = resolve(.forkOmniboxBackground)
+            layer?.backgroundColor = (isHovered ? base.blended(withFraction: 0.08, of: isDark ? .white : .black) ?? base : base).cgColor
+            layer?.borderColor = (isDark ? NSColor.white : NSColor.black).withAlphaComponent(0.2).cgColor
+            icon.contentTintColor = .secondaryLabelColor
+        }
+        toolTip = isOn ? "History is off for this search" : "Don't save this search to history"
     }
 }

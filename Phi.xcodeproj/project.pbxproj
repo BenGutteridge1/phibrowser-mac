@@ -354,6 +354,7 @@
 		3BB0E9B0C092784EF06892BD /* ForkTabManagerSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FF9004CD334DEBEA578CF75 /* ForkTabManagerSearchView.swift */; };
 		93C8441A1E4B0A578C0E48BE /* ForkTabManagerColumns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E96B6445A8BB25AE6B6BC94 /* ForkTabManagerColumns.swift */; };
 		5030903DF1515D030209915B /* ForkHistoryPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7530D0A5AC5B8879A51E299 /* ForkHistoryPanel.swift */; };
+		7312F08133367F9920501507 /* ForkFindBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6CB721A318B86942F7BFC5A /* ForkFindBar.swift */; };
 		E9114B7679FAFCF153494F66 /* ForkEmptyStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7AA77B774E5E1E6ED75583B /* ForkEmptyStateView.swift */; };
 		8E21BB6A2FC5503D00378ABE /* PlaceholderShellViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E21BB692FC5503D00378ABE /* PlaceholderShellViewController.swift */; };
 		8E2A91272FB18051003E1F05 /* TabGroupDragContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2A91252FB18051003E1F05 /* TabGroupDragContext.swift */; };
@@ -657,6 +658,8 @@
 		CCB53DCB2E6EC437004BF233 /* OmniBoxSuggestionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB53DC72E6EC437004BF233 /* OmniBoxSuggestionView.swift */; };
 		CCB53DCC2E6EC437004BF233 /* OmniBoxViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB53DCA2E6EC437004BF233 /* OmniBoxViewModel.swift */; };
 		CCB53DCE2E6EC437004BF233 /* OmniBoxModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB53DC62E6EC437004BF233 /* OmniBoxModels.swift */; };
+		011A2BFC83B090F267CEF737 /* ForkSiteIconPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34A0BCB64642358BD6336BC8 /* ForkSiteIconPicker.swift */; };
+		B33D792D15335221A32A6945 /* ForkTablerIconData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BBC0B1AD6316FF210048177 /* ForkTablerIconData.swift */; };
 		CCB53DCF2E6EC437004BF233 /* OmniBoxTextField.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB53DC82E6EC437004BF233 /* OmniBoxTextField.swift */; };
 		CCB53DD02E6EC437004BF233 /* OmniBoxContainerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB53DC92E6EC437004BF233 /* OmniBoxContainerViewController.swift */; };
 		CCBF0C9C2ECB2C90005E729B /* LoginViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCBF0C9B2ECB2C90005E729B /* LoginViewController.swift */; };
@@ -1274,6 +1277,7 @@
 		8FF9004CD334DEBEA578CF75 /* ForkTabManagerSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTabManagerSearchView.swift; sourceTree = "<group>"; };
 		4E96B6445A8BB25AE6B6BC94 /* ForkTabManagerColumns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTabManagerColumns.swift; sourceTree = "<group>"; };
 		B7530D0A5AC5B8879A51E299 /* ForkHistoryPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkHistoryPanel.swift; sourceTree = "<group>"; };
+		F6CB721A318B86942F7BFC5A /* ForkFindBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkFindBar.swift; sourceTree = "<group>"; };
 		C7AA77B774E5E1E6ED75583B /* ForkEmptyStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkEmptyStateView.swift; sourceTree = "<group>"; };
 		8E21BB692FC5503D00378ABE /* PlaceholderShellViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceholderShellViewController.swift; sourceTree = "<group>"; };
 		8E2A91252FB18051003E1F05 /* TabGroupDragContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabGroupDragContext.swift; sourceTree = "<group>"; };
@@ -1587,6 +1591,8 @@
 		CCAA000E2F00010000000002 /* BrowserState+PinnedTabTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BrowserState+PinnedTabTransfer.swift"; sourceTree = "<group>"; };
 		CCB53DC22E6EBF68004BF233 /* OmniBoxViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OmniBoxViewController.swift; sourceTree = "<group>"; };
 		CCB53DC62E6EC437004BF233 /* OmniBoxModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OmniBoxModels.swift; sourceTree = "<group>"; };
+		34A0BCB64642358BD6336BC8 /* ForkSiteIconPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkSiteIconPicker.swift; sourceTree = "<group>"; };
+		6BBC0B1AD6316FF210048177 /* ForkTablerIconData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForkTablerIconData.swift; sourceTree = "<group>"; };
 		CCB53DC72E6EC437004BF233 /* OmniBoxSuggestionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OmniBoxSuggestionView.swift; sourceTree = "<group>"; };
 		CCB53DC82E6EC437004BF233 /* OmniBoxTextField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OmniBoxTextField.swift; sourceTree = "<group>"; };
 		CCB53DC92E6EC437004BF233 /* OmniBoxContainerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OmniBoxContainerViewController.swift; sourceTree = "<group>"; };
@@ -3223,6 +3229,8 @@
 				CC50262C2E716982004223DC /* OmniBoxViewController+Suggestion.swift */,
 				CCB53DCA2E6EC437004BF233 /* OmniBoxViewModel.swift */,
 				CCB53DC62E6EC437004BF233 /* OmniBoxModels.swift */,
+				34A0BCB64642358BD6336BC8 /* ForkSiteIconPicker.swift */,
+				6BBC0B1AD6316FF210048177 /* ForkTablerIconData.swift */,
 				CCB53DC72E6EC437004BF233 /* OmniBoxSuggestionView.swift */,
 				CC71BABA2E9E40A9006C7238 /* OmniBoxSuggestionCellView.swift */,
 				CCB53DC82E6EC437004BF233 /* OmniBoxTextField.swift */,
@@ -3436,6 +3444,7 @@
 				8FF9004CD334DEBEA578CF75 /* ForkTabManagerSearchView.swift */,
 				4E96B6445A8BB25AE6B6BC94 /* ForkTabManagerColumns.swift */,
 				B7530D0A5AC5B8879A51E299 /* ForkHistoryPanel.swift */,
+				F6CB721A318B86942F7BFC5A /* ForkFindBar.swift */,
 				C7AA77B774E5E1E6ED75583B /* ForkEmptyStateView.swift */,
 				8E21BB692FC5503D00378ABE /* PlaceholderShellViewController.swift */,
 				EAD000000000000000000015 /* ReaderDocumentBuilder.swift */,
@@ -3912,6 +3921,8 @@
 				F19440010000000000000001 /* BookmarkFolderPreview.swift in Sources */,
 				8EF36C082F4EA95B00FCC91E /* SideTabView.swift in Sources */,
 				CCB53DCE2E6EC437004BF233 /* OmniBoxModels.swift in Sources */,
+				011A2BFC83B090F267CEF737 /* ForkSiteIconPicker.swift in Sources */,
+				B33D792D15335221A32A6945 /* ForkTablerIconData.swift in Sources */,
 				37C1B28F2EE1364D00DD4496 /* EnvironmentChecker.swift in Sources */,
 				37C1B28A2EE0457F00DD4496 /* LivingDownloadsListView.swift in Sources */,
 				F9E478A224C44EA7BC0D85CC /* AccountDeletedEventAuthentication.swift in Sources */,
@@ -4083,6 +4094,7 @@
 				3BB0E9B0C092784EF06892BD /* ForkTabManagerSearchView.swift in Sources */,
 				93C8441A1E4B0A578C0E48BE /* ForkTabManagerColumns.swift in Sources */,
 				5030903DF1515D030209915B /* ForkHistoryPanel.swift in Sources */,
+				7312F08133367F9920501507 /* ForkFindBar.swift in Sources */,
 				E9114B7679FAFCF153494F66 /* ForkEmptyStateView.swift in Sources */,
 				8E21BB6A2FC5503D00378ABE /* PlaceholderShellViewController.swift in Sources */,
 				376CE2F32F27226A0093D937 /* NewTabViewController.swift in Sources */,

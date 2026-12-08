@@ -105,6 +105,12 @@ struct CommandDispatcher {
         if command == .IDC_SHOW_HISTORY, ForkHistoryPanelController.toggle(from: window) {
             return true
         }
+        // Fork: Find, Find Next and Find Previous use the fork's find bar on
+        // web pages.
+        if [.IDC_FIND, .IDC_FIND_NEXT, .IDC_FIND_PREVIOUS].contains(command),
+           ForkFindBarController.handle(command, in: window) {
+            return true
+        }
         if command == .PHI_NEW_KIOSK_WINDOW {
             guard let appController = AppController.shared else { return false }
             appController.newKioskWindowFromMenu(nil)

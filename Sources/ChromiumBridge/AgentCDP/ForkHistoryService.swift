@@ -4,6 +4,7 @@
 // found in the LICENSE file.
 
 import AppKit
+import Combine
 
 /// One history row for the fork's floating history panel.
 struct ForkHistoryEntry: Identifiable, Equatable {
@@ -285,6 +286,164 @@ final class ForkHistoryService {
                 let waiters = self.faviconWaiters.removeValue(forKey: url) ?? []
                 waiters.forEach { $0(image) }
             }
+        }
+    }
+}
+
+// MARK: - Unrecorded browsing
+
+/// Fork: the docked search bar's "don't save history". Chromium keeps no
+/// off-the-record tabs in an ordinary window, so a search made with it on
+/// learns nothing in the omnibox, and the tab it opens (or the tab it
+/// navigates) is watched: every page that tab visits is taken back out of
+/// history a moment after Chromium records it, and once more when the tab
+/// closes. Removing a page's visits also drops the search terms and omnibox
+/// shortcuts Chromium keeps for it.
+///
+/// Pages are matched by host over the watch's lifetime, which also catches
+/// the redirects a search passes through; a visit to the same site from
+/// another tab in that time goes too.
+@MainActor
+enum ForkUnrecordedBrowsing {
+    private final class Watch {
+        weak var tab: Tab?
+        weak var state: BrowserState?
+        let since: Date
+        var hosts: Set<String> = []
+        var cancellables = Set<AnyCancellable>()
+        var scrubWork: DispatchWorkItem?
+
+        init(tab: Tab, state: BrowserState, since: Date) {
+            self.tab = tab
+            self.state = state
+            self.since = since
+        }
+    }
+
+    private static var watches: [Int: Watch] = [:]
+    private static var pendingArms: [ObjectIdentifier: AnyCancellable] = [:]
+    private static var learningPausedUntil: [ObjectIdentifier: Date] = [:]
+
+    /// Whether `tab`'s pages are being kept out of history.
+    static func isUnrecorded(_ tab: Tab) -> Bool { watches[tab.guid] != nil }
+
+    // MARK: Omnibox learning
+
+    /// While paused, the omnibox records nothing it learns from choices in
+    /// `state`'s window. Unpausing leaves a short grace for a submission
+    /// still on its way.
+    static func setLearningPaused(_ paused: Bool, for state: BrowserState) {
+        let id = ObjectIdentifier(state)
+        if paused {
+            learningPausedUntil[id] = .distantFuture
+        } else if learningPausedUntil[id] != nil {
+            learningPausedUntil[id] = Date().addingTimeInterval(5)
+        }
+    }
+
+    static func isLearningPaused(for state: BrowserState) -> Bool {
+        (learningPausedUntil[ObjectIdentifier(state)] ?? .distantPast) > Date()
+    }
+
+    // MARK: Watching tabs
+
+    /// After a submission with history off: watches the tab it opens, or,
+    /// when it opened none, the focused tab if the submission navigated it.
+    /// Switching to an existing tab watches nothing.
+    static func armAfterSubmission(in state: BrowserState) {
+        let since = Date().addingTimeInterval(-2)
+        let before = Set(state.tabs.map(\.guid))
+        let focused = state.focusingTab
+        let focusedURL = focused?.url
+        let id = ObjectIdentifier(state)
+        let deadline = Date().addingTimeInterval(8)
+
+        let newTab = state.$tabs
+            .map { tabs in tabs.first { !before.contains($0.guid) } }
+            .compactMap { $0 }
+            .map { Optional($0) }
+        let urls: AnyPublisher<String?, Never> = focused?.$url.eraseToAnyPublisher()
+            ?? Empty<String?, Never>().eraseToAnyPublisher()
+        let navigated = urls
+            .filter { $0 != nil && $0 != focusedURL }
+            .map { _ in focused }
+        pendingArms[id] = newTab.merge(with: navigated)
+            .compactMap { $0 }
+            .first()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak state] tab in
+                pendingArms[id] = nil
+                guard let state, Date() < deadline else { return }
+                watch(tab, in: state, since: since)
+            }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+            pendingArms[id] = nil
+        }
+    }
+
+    private static func watch(_ tab: Tab, in state: BrowserState, since: Date) {
+        if let existing = watches[tab.guid] {
+            existing.scrubWork?.cancel()
+        }
+        let watch = Watch(tab: tab, state: state, since: since)
+        watches[tab.guid] = watch
+        let guid = tab.guid
+        tab.$url
+            .compactMap { $0 }
+            .receive(on: DispatchQueue.main)
+            .sink { url in
+                if let host = URL(string: url)?.host?.lowercased(), !host.isEmpty {
+                    watch.hosts.insert(host)
+                }
+                scheduleScrub(watch, after: 3)
+            }
+            .store(in: &watch.cancellables)
+        tab.$isLoading
+            .removeDuplicates()
+            .filter { !$0 }
+            .receive(on: DispatchQueue.main)
+            .sink { _ in scheduleScrub(watch, after: 1.5) }
+            .store(in: &watch.cancellables)
+        state.$tabs
+            .map { $0.contains { $0.guid == guid } }
+            .removeDuplicates()
+            .filter { !$0 }
+            .receive(on: DispatchQueue.main)
+            .sink { _ in
+                // Closed: a last pass, then stop watching.
+                watch.cancellables.removeAll()
+                scheduleScrub(watch, after: 0.5)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+                    scrub(watch)
+                    if watches[guid] === watch { watches[guid] = nil }
+                }
+            }
+            .store(in: &watch.cancellables)
+    }
+
+    private static func scheduleScrub(_ watch: Watch, after delay: TimeInterval) {
+        watch.scrubWork?.cancel()
+        let work = DispatchWorkItem { MainActor.assumeIsolated { scrub(watch) } }
+        watch.scrubWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private static func scrub(_ watch: Watch) {
+        guard let state = watch.state, !watch.hosts.isEmpty else { return }
+        let hosts = watch.hosts
+        let since = watch.since
+        let service = ForkHistoryService.service(windowId: Int64(state.windowId), profileId: state.profileId)
+        Task { @MainActor in
+            let (entries, _) = await service.query("", since: since, limit: 400)
+            let matches = entries.filter { entry in
+                guard let host = URL(string: entry.url)?.host?.lowercased() else { return false }
+                return hosts.contains(host)
+            }
+            if !matches.isEmpty {
+                let removed = await service.remove(matches)
+                AppLogDebug("[ForkHistory] unrecorded tab: removed \(matches.count) page(s) ok=\(removed)")
+            }
+            service.scheduleRelease()
         }
     }
 }

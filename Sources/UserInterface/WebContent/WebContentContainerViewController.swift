@@ -53,6 +53,10 @@ class WebContentContainerViewController: NSViewController {
         }
     }
 
+    /// Fork: the presented page's view, for overlays drawn over the page
+    /// such as the find bar.
+    var currentPageView: NSView? { currentWebContentController?.webPanelView }
+
     private weak var currentWebContentController: WebContentViewController? {
         didSet {
             guard currentWebContentController !== oldValue else { return }

@@ -211,7 +211,13 @@ extension SpaceSessionController {
                     )
                 }
             }
-            omniBoxContainerViewController?.showOmniBox(fromAddressBar: fromAddressBar, addressView: addressView)
+            // Fork: the docked bar for ⌘T and ⌘L alike; a click on an
+            // address field still drops the box from that field, and the
+            // split-pane picker stays centred.
+            let docked = ForkSettings.omniboxDocked && browserState.pendingSplitPreview == nil
+                && !browserState.isKioskWindow
+            omniBoxContainerViewController?.showOmniBox(fromAddressBar: fromAddressBar, addressView: addressView,
+                                                        docked: docked)
         } else if omniBoxContainerViewController?.omniBoxController?.openningFromCurrenTab == false,
                   fromAddressBar,
                   addressView == nil {

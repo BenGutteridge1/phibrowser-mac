@@ -14,6 +14,22 @@ class OmniBoxSuggestionView: NSView {
     weak var delegate: OmniBoxSuggestionViewDelegate?
     var showsSwitchToTabHint = true
     var switchToTabAddsSplit = false
+    /// Fork: rows drawn bottom-up, the first suggestion nearest the input
+    /// below them (the docked bar). Indices given and reported stay the
+    /// suggestions' own.
+    /// Fork: the docked bar's rows are more compact.
+    var rowHeight: CGFloat = 44 {
+        didSet { if rowHeight != oldValue { tableView.reloadData() } }
+    }
+    var isReversed = false {
+        didSet { if isReversed != oldValue { tableView.reloadData() } }
+    }
+    /// The table row showing suggestion `index`, and back: the same mapping
+    /// either way.
+    private func row(_ index: Int) -> Int {
+        guard isReversed, index >= 0, index < suggestions.count else { return index }
+        return suggestions.count - 1 - index
+    }
     static let topPadding: CGFloat = 2
     static let bottomPadding: CGFloat = 4
     private var suggestions: [OmniBoxSuggestion] = []
@@ -89,14 +105,15 @@ class OmniBoxSuggestionView: NSView {
         func applySelection(_ index: Int) {
             if selectedIndex >= 0 && selectedIndex < self.suggestions.count {
                 let oldSelection = tableView.selectedRow
+                let selectedRow = row(selectedIndex)
                 self.isProgrammaticSelection = true
-                self.tableView.selectRowIndexes(IndexSet(integer: selectedIndex), byExtendingSelection: false)
-                self.tableView.scrollRowToVisible(selectedIndex)
+                self.tableView.selectRowIndexes(IndexSet(integer: selectedRow), byExtendingSelection: false)
+                self.tableView.scrollRowToVisible(selectedRow)
                 self.isProgrammaticSelection = false
-                if oldSelection != selectedIndex {
+                if oldSelection != selectedRow {
                     var rowsToReload = IndexSet()
                     if oldSelection >= 0 { rowsToReload.insert(oldSelection) }
-                    if selectedIndex >= 0 { rowsToReload.insert(selectedIndex) }
+                    if selectedRow >= 0 { rowsToReload.insert(selectedRow) }
                     if !rowsToReload.isEmpty {
                         tableView.reloadData(forRowIndexes: rowsToReload, columnIndexes: IndexSet(integer: 0))
                     }
@@ -114,10 +131,11 @@ class OmniBoxSuggestionView: NSView {
     }
     
     @objc private func handleRowClick(_ sender: Any?) {
-        let row = tableView.clickedRow >= 0 ? tableView.clickedRow : tableView.selectedRow
-        guard row >= 0, row < suggestions.count else { return }
-        let suggestion = suggestions[row]
-        delegate?.suggestionView(self, didClickSuggestion: suggestion, at: row)
+        let clicked = tableView.clickedRow >= 0 ? tableView.clickedRow : tableView.selectedRow
+        guard clicked >= 0, clicked < suggestions.count else { return }
+        let index = row(clicked)
+        let suggestion = suggestions[index]
+        delegate?.suggestionView(self, didClickSuggestion: suggestion, at: index)
     }
 }
 
@@ -133,13 +151,14 @@ extension OmniBoxSuggestionView: NSTableViewDataSource {
 extension OmniBoxSuggestionView: NSTableViewDelegate {
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard row >= 0 && row < suggestions.count else { return nil }
+        let index = self.row(row)
         let cellView = OmniBoxSuggestionCellView(
-            suggestion: suggestions[row],
-            index: row,
+            suggestion: suggestions[index],
+            index: index,
             showsSwitchToTabHint: showsSwitchToTabHint,
             switchToTabAddsSplit: switchToTabAddsSplit
         )
-        cellView.configure(with: suggestions[row], index: row)
+        cellView.configure(with: suggestions[index], index: index)
         cellView.delegate = self
         
         return cellView
@@ -150,7 +169,7 @@ extension OmniBoxSuggestionView: NSTableViewDelegate {
     }
     
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        return 44
+        return rowHeight
     }
     
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {

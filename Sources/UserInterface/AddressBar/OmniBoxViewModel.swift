@@ -16,6 +16,14 @@ class OmniBoxViewModel: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     private let chromiumBridge = ChromiumLauncher.sharedInstance().bridge
     private let browserState: BrowserState
+    /// Fork: this opening's submission is kept out of history (the docked
+    /// bar's button). Cleared with every opening.
+    var skipsHistory = false {
+        didSet {
+            guard skipsHistory != oldValue else { return }
+            ForkUnrecordedBrowsing.setLearningPaused(skipsHistory, for: browserState)
+        }
+    }
     private let searchCoordinator = OmniBoxSearchCoordinator()
     private let enableUnifiedOmnibox: Bool
     private var v2Client: OmniboxNativeUIClient?
@@ -811,6 +819,10 @@ class OmniBoxViewModel: ObservableObject {
 
     private func finishNavigationAction() {
         let epoch = presentationEpoch
+        if skipsHistory {
+            ForkUnrecordedBrowsing.armAfterSubmission(in: browserState)
+            skipsHistory = false
+        }
         opennedFromCurrentTab = false
         opensSubmissionInNewTab = false
         targetsPresentedPeek = false

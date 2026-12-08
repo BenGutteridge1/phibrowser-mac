@@ -435,6 +435,10 @@ struct OmniSuggestionIconProvier {
     @MainActor
     static func updateImage(for iconImageView: NSImageView, with suggestion: OmniBoxSuggestion, defaultImage: NSImage? = nil) {
         iconImageView.kf.cancelDownloadTask()
+        if ForkSettings.omniboxLineIcons {
+            updateLineImage(for: iconImageView, with: suggestion, defaultImage: defaultImage)
+            return
+        }
         if suggestion.type == .searchEngine {
             iconImageView.contentTintColor = nil
             iconImageView.kf.setImage(
@@ -463,6 +467,47 @@ struct OmniSuggestionIconProvier {
         
     }
     
+    /// Every row gets a single-colour Tabler icon: sites get the icon
+    /// `ForkSiteIconPicker` picks for them, searches a magnifying glass. The
+    /// icons are templates, so the caller's tint decides their colour.
+    @MainActor
+    private static func updateLineImage(for iconImageView: NSImageView, with suggestion: OmniBoxSuggestion, defaultImage: NSImage?) {
+        let fallback = defaultImage ?? defaultIcon(for: suggestion.type)
+        let pageURL: URL? = {
+            if let url = suggestion.faviconPageURL { return url }
+            switch suggestion.type {
+            case .url, .bookmark, .topSite, .opennedTab, .history:
+                return URL(string: suggestion.url).flatMap { $0.host == nil ? nil : $0 }
+            default:
+                return nil
+            }
+        }()
+        let image: NSImage?
+        switch suggestion.type {
+        case .searchEngine:
+            image = suggestion.keywordSearchEngine.flatMap { ForkSiteIconPicker.image(forHost: $0.keyword) }
+                ?? ForkTablerIcons.image(named: "search")
+        case .search, .searchSuggest:
+            image = ForkTablerIcons.image(named: "search")
+        default:
+            if let pageURL {
+                // Rows that swap contents and description keep the page
+                // title in `subtitle`.
+                let title = suggestion.swapContentsAndDescription ? suggestion.subtitle : suggestion.title
+                image = ForkSiteIconPicker.image(for: pageURL, title: title)
+            } else if let iconName = suggestion.iconName {
+                image = NSImage(systemSymbolName: iconName, accessibilityDescription: nil)
+            } else {
+                image = nil
+            }
+        }
+        iconImageView.image = image ?? fallback
+    }
+
+    /// Whether `updateImage` draws single-colour icons that should follow the
+    /// row's text colour.
+    static var drawsTintedIcons: Bool { ForkSettings.omniboxLineIcons }
+
     private static func defaultIcon(for type: OmniBoxSuggestionType) -> NSImage? {
         let iconName: String = {
             switch type {

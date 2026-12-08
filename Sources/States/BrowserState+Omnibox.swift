@@ -47,12 +47,14 @@ extension BrowserState {
     /// Called once a native selection has been accepted.
     @MainActor
     func recordOmniboxSelection(_ entity: OmniboxNativeEntity, learningText: String) {
+        guard !ForkUnrecordedBrowsing.isLearningPaused(for: self) else { return }
         omniboxLearningStore.record(text: learningText, kind: entity.kind, entityID: entity.entityID)
     }
 
     /// An ordinary row was chosen while native rows were shown.
     @MainActor
     func recordOmniboxOrdinaryChoice(learningText: String) {
+        guard !ForkUnrecordedBrowsing.isLearningPaused(for: self) else { return }
         omniboxLearningStore.record(text: learningText, kind: nil, entityID: nil)
     }
 

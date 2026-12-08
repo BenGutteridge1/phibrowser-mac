@@ -137,6 +137,13 @@ enum ForkSettings {
         static let tabManagerShowsClearAll = "fork.tabManager.showsClearAll"
         static let tabManagerTransparent = "fork.tabManager.transparent"
         static let tabManagerUsesCards = "fork.tabManager.cards"
+        /// ⌘T and ⌘L open the omnibox as a bar docked at the bottom of the
+        /// window rather than centred.
+        static let omniboxDocked = "fork.omnibox.docked"
+        static let omniboxDockPosition = "fork.omnibox.dockPosition"
+        /// Suggestion rows show single-colour line icons traced from each
+        /// site's favicon instead of the full-colour favicon.
+        static let omniboxLineIcons = "fork.omnibox.lineIcons"
         static let tabCardsShowsReader = "fork.tabCards.showsReader"
         static let tabCardsShowsCopyLink = "fork.tabCards.showsCopyLink"
         static let tabCardsShowsAutoplay = "fork.tabCards.showsAutoplay"
@@ -243,6 +250,13 @@ enum ForkSettings {
     /// Floating Tabs' tabs as two columns of cards with previews; off, a
     /// list like the sidebar's.
     static var tabManagerUsesCards: Bool { bool(Key.tabManagerUsesCards, default: true) }
+    static var omniboxDocked: Bool { bool(Key.omniboxDocked, default: false) }
+    /// Address bar suggestions show a Tabler line icon picked for each site
+    /// (`ForkSiteIconPicker`); off, the sites' own favicons.
+    static var omniboxLineIcons: Bool { bool(Key.omniboxLineIcons, default: true) }
+    static var omniboxDockPosition: OmniboxDockPosition {
+        UserDefaults.standard.string(forKey: Key.omniboxDockPosition).flatMap(OmniboxDockPosition.init) ?? .bottomCenter
+    }
     static var tabCardsShowsReader: Bool { bool(Key.tabCardsShowsReader, default: true) }
     static var tabCardsShowsCopyLink: Bool { bool(Key.tabCardsShowsCopyLink, default: true) }
     static var tabCardsShowsAutoplay: Bool { bool(Key.tabCardsShowsAutoplay, default: true) }
@@ -343,5 +357,33 @@ enum ForkSettings {
     static var spaceSwitcherUsesDots: Bool {
         get { UserDefaults.standard.bool(forKey: Key.spaceSwitcherUsesDots) }
         set { UserDefaults.standard.set(newValue, forKey: Key.spaceSwitcherUsesDots) }
+    }
+}
+
+/// Fork: where the docked search bar sits in the window.
+enum OmniboxDockPosition: String, CaseIterable, Identifiable {
+    case bottomLeft, bottomCenter, bottomRight, topLeft, topCenter, topRight
+
+    var id: String { rawValue }
+    var isTop: Bool { self == .topLeft || self == .topCenter || self == .topRight }
+
+    enum Alignment { case left, center, right }
+    var alignment: Alignment {
+        switch self {
+        case .bottomLeft, .topLeft: return .left
+        case .bottomCenter, .topCenter: return .center
+        case .bottomRight, .topRight: return .right
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .bottomLeft: return "Bottom left"
+        case .bottomCenter: return "Bottom centre"
+        case .bottomRight: return "Bottom right"
+        case .topLeft: return "Top left"
+        case .topCenter: return "Top centre"
+        case .topRight: return "Top right"
+        }
     }
 }
