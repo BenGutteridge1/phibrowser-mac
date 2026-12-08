@@ -46,6 +46,12 @@ final class ForkTabCardsGridView: NSView, NSCollectionViewDataSource, NSCollecti
     /// the other tabs sliding aside, and it lands there. `original` is the
     /// order to go back to if it's let go somewhere else.
     private var liveDrag: (tab: Tab, original: [Tab])?
+    /// Tabs opened from a rail folder, by guid, with the folder's name. They
+    /// show it on a chip and stay where they are: dragging reorders and
+    /// splits the normal tabs only.
+    var folderNames: [Int: String] = [:]
+
+    private func isFolderTab(_ tab: Tab) -> Bool { folderNames[tab.guid] != nil }
     private var lastContentHeight: CGFloat = 0
 
     var onChoose: ((Tab) -> Void)?
@@ -189,6 +195,7 @@ final class ForkTabCardsGridView: NSView, NSCollectionViewDataSource, NSCollecti
         card.configure(tab, style: style, highlighted: tab.guid == highlightedId,
                        anyHighlighted: highlightedId != nil, topRoom: extras.top, bottomRoom: extras.bottom,
                        state: state)
+        card.setFolderName(folderNames[tab.guid])
         card.setSplitDropSide(splitTarget?.tabId == tab.guid ? splitTarget?.side : nil, animated: animated)
         // Reordering, a faint copy of the dragged tab stays in the tabs,
         // sliding with them to where it would land (AppKit hides it for the
@@ -273,7 +280,7 @@ final class ForkTabCardsGridView: NSView, NSCollectionViewDataSource, NSCollecti
     // MARK: Drag to reorder, group and ungroup
 
     func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath) -> NSPasteboardWriting? {
-        guard indexPath.item < tabs.count, let state else { return nil }
+        guard indexPath.item < tabs.count, let state, !isFolderTab(tabs[indexPath.item]) else { return nil }
         return ForkTabManager.pasteboardItem(for: tabs[indexPath.item], windowId: state.windowId)
     }
 
@@ -348,7 +355,7 @@ final class ForkTabCardsGridView: NSView, NSCollectionViewDataSource, NSCollecti
     private func followPointer(with dragged: Tab, at info: NSDraggingInfo) {
         let point = collectionView.convert(info.draggingLocation, from: nil)
         guard let path = collectionView.indexPathForItem(at: point), path.item < tabs.count,
-              tabs[path.item] !== dragged,
+              tabs[path.item] !== dragged, !isFolderTab(tabs[path.item]),
               let frame = collectionView.layoutAttributesForItem(at: path)?.frame,
               let from = tabs.firstIndex(where: { $0 === dragged }) else { return }
         let past = style == .cards ? point.x >= frame.midX : point.y >= frame.midY
@@ -398,6 +405,7 @@ final class ForkTabCardsGridView: NSView, NSCollectionViewDataSource, NSCollecti
         guard let path = collectionView.indexPathForItem(at: point), path.item < tabs.count,
               let frame = collectionView.layoutAttributesForItem(at: path)?.frame else { return nil }
         let target = tabs[path.item]
+        guard !isFolderTab(target) else { return nil }
         let extras = listExtras(at: path.item)
         let surface = NSRect(x: frame.minX, y: frame.minY + extras.top, width: frame.width,
                              height: frame.height - extras.top - extras.bottom)
@@ -784,6 +792,8 @@ final class ForkTabCardItem: NSCollectionViewItem {
     /// tab makes room for it, as a sidebar row does.
     private var splitDropSide: TabSplitDropSide?
     private var splitPlaceholder: SideTabSplitPlaceholderView?
+    /// The rail folder a tab opened from a bookmark belongs to.
+    private let folderChip = ForkFolderChip()
     private static let splitGap: CGFloat = 4
     var onClick: (() -> Void)?
 
@@ -825,7 +835,7 @@ final class ForkTabCardItem: NSCollectionViewItem {
         closeButton.isHidden = true
         closeButton.toolTip = NSLocalizedString("tabCards.closeTab", value: "Close tab",
             comment: "Floating Tabs - button on a tab that closes it")
-        for subview in [previewPlate, icon, titleLabel, numberLabel, closeButton] { card.surface.addSubview(subview) }
+        for subview in [previewPlate, icon, titleLabel, numberLabel, closeButton, folderChip] { card.surface.addSubview(subview) }
         card.onLayout = { [weak self] in self?.layoutCard() }
         card.onClick = { [weak self] event in self?.clicked(event) }
         card.onMenu = { [weak self] in self?.tabMenu() }
@@ -835,6 +845,12 @@ final class ForkTabCardItem: NSCollectionViewItem {
         }
         numbersObserver = NotificationCenter.default.publisher(for: ForkTabNumbers.changedNotification)
             .sink { [weak self] _ in self?.updateNumber() }
+    }
+
+    func setFolderName(_ name: String?) {
+        folderChip.setName(name, overPreview: style == .cards)
+        view.needsLayout = true
+        layoutCard()
     }
 
     func configure(_ tab: Tab, style: ForkTabCardsGridView.Style, highlighted: Bool, anyHighlighted: Bool,
@@ -1015,10 +1031,20 @@ final class ForkTabCardItem: NSCollectionViewItem {
             iconSlot = NSRect(x: 7, y: rowY + 2, width: 16, height: 16)
             titleLabel.frame = NSRect(x: 29, y: rowY + 2, width: max(0, inner.width - 37 - 16), height: 17)
             closeButton.frame = NSRect(x: inner.width - 22, y: rowY + 1, width: 18, height: 18)
+            // Top left of the preview.
+            let chip = folderChip.fittingSize
+            folderChip.frame = NSRect(x: previewPlate.frame.minX + 5, y: previewPlate.frame.minY + 5,
+                                      width: min(chip.width, previewPlate.frame.width - 10), height: chip.height)
         } else {
             let mid = inner.height / 2
             iconSlot = NSRect(x: 10, y: mid - 9, width: 18, height: 18)
-            titleLabel.frame = NSRect(x: 36, y: mid - 9, width: max(0, inner.width - 36 - 26), height: 18)
+            // Before the close button, the title making room for it.
+            let chip = folderChip.isHidden ? .zero : folderChip.fittingSize
+            let chipWidth = min(chip.width, max(0, (inner.width - 62) / 2))
+            folderChip.frame = NSRect(x: inner.width - 28 - chipWidth, y: mid - chip.height / 2,
+                                      width: chipWidth, height: chip.height)
+            let titleRoom = folderChip.isHidden ? 26 : 34 + chipWidth
+            titleLabel.frame = NSRect(x: 36, y: mid - 9, width: max(0, inner.width - 36 - titleRoom), height: 18)
             closeButton.frame = NSRect(x: inner.width - 24, y: mid - 9, width: 18, height: 18)
         }
         let iconSize = isAsleep ? iconSlot.width * 0.8 : iconSlot.width
@@ -1166,5 +1192,86 @@ private final class ForkTabCardsFlowLayout: NSCollectionViewFlowLayout {
                                                        at indexPath: IndexPath) -> NSCollectionViewLayoutAttributes? {
         guard elementKind != NSCollectionView.elementKindInterItemGapIndicator else { return nil }
         return super.layoutAttributesForSupplementaryView(ofKind: elementKind, at: indexPath)
+    }
+}
+
+/// A tab's rail folder: its icon and name on a small pill.
+final class ForkFolderChip: NSView {
+    private let glyph = NSImageView()
+    private let label = NSTextField(labelWithString: "")
+    private var overPreview = true
+    private var theme: (theme: Theme, appearance: Appearance)?
+    private var themeObservation: AnyObject?
+
+    override var isFlipped: Bool { true }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.cornerRadius = 5
+        layer?.cornerCurve = .continuous
+        glyph.image = NSImage(systemSymbolName: "folder.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
+        label.font = .systemFont(ofSize: 10, weight: .medium)
+        label.lineBreakMode = .byTruncatingTail
+        addSubview(glyph)
+        addSubview(label)
+        isHidden = true
+        // Follows the Space's theme, not just the app's: a Space switch or
+        // a theme edit recolours the chip in place.
+        themeObservation = subscribe { [weak self] theme, appearance in
+            self?.theme = (theme, appearance)
+            self?.updateColors()
+        }
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func setName(_ name: String?, overPreview: Bool) {
+        isHidden = name == nil
+        label.stringValue = name ?? ""
+        toolTip = name
+        self.overPreview = overPreview
+        updateColors()
+        needsLayout = true
+    }
+
+    override var fittingSize: NSSize {
+        NSSize(width: ceil(label.intrinsicContentSize.width) + 30, height: 16)
+    }
+
+    override func layout() {
+        super.layout()
+        glyph.frame = NSRect(x: 5, y: (bounds.height - 11) / 2, width: 12, height: 11)
+        let height = ceil(label.intrinsicContentSize.height)
+        label.frame = NSRect(x: 20, y: (bounds.height - height) / 2, width: max(0, bounds.width - 22), height: height)
+    }
+
+    private func updateColors() {
+        // The theme colour: solid over a page preview, where it has to read
+        // against anything; a tint in a list row, its text in the colour.
+        let theme = self.theme.map { ThemedColor.themeColor.resolve(theme: $0.theme, appearance: $0.appearance) }
+            ?? ThemedColor.themeColor.resolve(in: self)
+        let ink: NSColor
+        if overPreview {
+            layer?.backgroundColor = theme.cgColor
+            let rgb = theme.usingColorSpace(.sRGB) ?? theme
+            let luminance = 0.2126 * rgb.redComponent + 0.7152 * rgb.greenComponent + 0.0722 * rgb.blueComponent
+            ink = luminance > 0.6 ? NSColor.black.withAlphaComponent(0.85) : .white
+        } else {
+            let isDark = self.theme?.appearance.isDark
+                ?? (effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
+            layer?.backgroundColor = theme.withAlphaComponent(isDark ? 0.32 : 0.2).cgColor
+            // Lifted toward white on a dark row, deepened on a light one, so
+            // a muted theme colour still reads.
+            ink = isDark ? (theme.blended(withFraction: 0.55, of: .white) ?? theme)
+                         : (theme.blended(withFraction: 0.45, of: .black) ?? theme)
+        }
+        label.textColor = ink
+        glyph.contentTintColor = ink
     }
 }

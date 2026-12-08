@@ -280,6 +280,8 @@ final class ForkTabCardsPresenter: NSObject {
         openCancellables.removeAll()
         let changes: [AnyPublisher<Void, Never>] = [
             state.$normalTabs.map { _ in () }.eraseToAnyPublisher(),
+            // Folder tabs open and close outside the normal tabs.
+            state.$tabs.map { _ in () }.eraseToAnyPublisher(),
             state.$groups.map { _ in () }.eraseToAnyPublisher(),
             state.$focusingTab.map { _ in () }.eraseToAnyPublisher(),
             state.bookmarkManager.$rootFolder.map { _ in () }.eraseToAnyPublisher(),
@@ -325,7 +327,10 @@ final class ForkTabCardsPresenter: NSObject {
         guard let state, let grid else { return }
         rail?.reload()
         let query = isSearching ? search.query.trimmingCharacters(in: .whitespaces).lowercased() : ""
-        var tabs = state.normalTabs
+        // Tabs opened from the rail's folders lead, as the folders sit above
+        // the tabs in the sidebar, each naming its folder.
+        let folderTabs = ForkFolderTabs.all(in: state)
+        var tabs = folderTabs.map(\.tab) + state.normalTabs
         if isSearching, case .group(let token)? = search.scope?.kind {
             tabs = tabs.filter { $0.groupToken == token }
         }
@@ -338,6 +343,8 @@ final class ForkTabCardsPresenter: NSObject {
         if filtering, searchHighlight == nil || !tabs.contains(where: { $0.guid == searchHighlight }) {
             searchHighlight = tabs.first?.guid
         }
+        grid.folderNames = Dictionary(folderTabs.map { ($0.tab.guid, $0.folder.title) },
+                                      uniquingKeysWith: { first, _ in first })
         grid.apply(tabs, highlighted: filtering ? searchHighlight : nil)
         if let folder = openFolder {
             if state.bookmarkManager.bookmark(withGuid: folder.guid) == nil {
@@ -1424,6 +1431,8 @@ final class ForkRailFolderButton: NSView {
     var isOpen = false { didSet { updateFill(); renderIcon() } }
     var onClick: (() -> Void)?
     var onSpring: (() -> Void)?
+    /// One dot under the folder for each of its open tabs.
+    private let openDots = ForkRailOpenDots()
 
     init(bookmark: Bookmark, state: BrowserState) {
         folder = bookmark
@@ -1442,6 +1451,7 @@ final class ForkRailFolderButton: NSView {
             self?.updateFill()
         }
         registerForDraggedTypes([ForkTabManager.tabPasteboardType, ForkTabManager.bookmarkPasteboardType])
+        addSubview(openDots)
         refresh()
     }
 
@@ -1452,6 +1462,9 @@ final class ForkRailFolderButton: NSView {
     func refresh() {
         guard let folder else { return }
         toolTip = folder.title
+        let open = folder.isFolder ? state.map { ForkFolderTabs.openTabs(in: folder, state: $0).count } ?? 0 : 0
+        openDots.count = open
+        needsLayout = true
         folderIcon.isHidden = !folder.isFolder
         icon.isHidden = folder.isFolder
         if folder.isFolder {
@@ -1484,6 +1497,10 @@ final class ForkRailFolderButton: NSView {
         folderIcon.frame = NSRect(x: (bounds.width - folderSize) / 2, y: (bounds.height - folderSize) / 2,
                                   width: folderSize, height: folderSize)
         icon.frame = NSRect(x: (bounds.width - 16) / 2, y: (bounds.height - 16) / 2, width: 16, height: 16)
+        // Along the bottom edge, under the folder, like the Dock's.
+        let dotsHeight: CGFloat = ForkRailOpenDots.diameter
+        openDots.frame = NSRect(x: 0, y: isFlipped ? bounds.height - dotsHeight - 1 : 1,
+                                width: bounds.width, height: dotsHeight)
     }
 
     override func updateTrackingAreas() {
@@ -1581,4 +1598,102 @@ enum ForkTabCardsAnimation {
 
     /// The panes' time to come or go at normal speed.
     static let duration: CFTimeInterval = 0.2
+}
+
+/// Tabs opened from the bookmarks in the rail's folders. Phi keeps them out
+/// of the normal tabs, so Floating Tabs shows them itself: as a count on
+/// their folder's rail button, and as cards naming the folder.
+@MainActor
+enum ForkFolderTabs {
+    /// The live tab of an opened bookmark: a split bookmark's first pane,
+    /// else the tab bound to it (as the sidebar's bookmark row finds it).
+    static func tab(for bookmark: Bookmark, in state: BrowserState) -> Tab? {
+        if let splitId = state.splitBookmarkBindings[bookmark.guid],
+           let group = state.splits.first(where: { $0.id == splitId }),
+           let first = group.tabIds.first {
+            return state.tabs.first { $0.guid == first }
+        }
+        guard bookmark.isOpened else { return nil }
+        if bookmark.chromiumTabGuid != -1,
+           let tab = state.tabs.first(where: { $0.guid == bookmark.chromiumTabGuid }) {
+            return tab
+        }
+        return state.tabs.first { $0.guidInLocalDB == bookmark.guid && state.splitGroup(forTabId: $0.guid) == nil }
+    }
+
+    /// The open tabs from `folder`'s bookmarks, its subfolders' included.
+    static func openTabs(in folder: Bookmark, state: BrowserState) -> [Tab] {
+        var out: [Tab] = []
+        func walk(_ item: Bookmark) {
+            for child in item.children {
+                if child.isFolder { walk(child) } else if let tab = tab(for: child, in: state) { out.append(tab) }
+            }
+        }
+        walk(folder)
+        return out
+    }
+
+    /// Every open folder tab with the rail folder it belongs to, in the
+    /// rail's order.
+    static func all(in state: BrowserState) -> [(tab: Tab, folder: Bookmark)] {
+        var seen = Set<Int>()
+        var out: [(tab: Tab, folder: Bookmark)] = []
+        for folder in state.bookmarkManager.rootFolder.children where folder.isFolder {
+            for tab in openTabs(in: folder, state: state) where !seen.contains(tab.guid) {
+                seen.insert(tab.guid)
+                out.append((tab, folder))
+            }
+        }
+        return out
+    }
+}
+
+/// A row of white dots, one per open tab, hidden at zero.
+final class ForkRailOpenDots: NSView {
+    static let diameter: CGFloat = 3.5
+    static let spacing: CGFloat = 2.5
+    /// More than this and the row would run past the folder.
+    static let maxDots = 5
+
+    private var fill = NSColor.white
+    private var themeObservation: AnyObject?
+
+    var count = 0 {
+        didSet {
+            guard count != oldValue else { return }
+            isHidden = count == 0
+            toolTip = count == 1 ? "1 tab open" : "\(count) tabs open"
+            needsDisplay = true
+        }
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        isHidden = true
+        themeObservation = subscribe { [weak self] theme, appearance in
+            // White on a dark rail; a light rail would lose it, so dark there.
+            self?.fill = appearance.isDark ? .white : NSColor.black.withAlphaComponent(0.7)
+            self?.needsDisplay = true
+        }
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let dots = min(count, Self.maxDots)
+        guard dots > 0 else { return }
+        let d = Self.diameter
+        let width = CGFloat(dots) * d + CGFloat(dots - 1) * Self.spacing
+        var x = (bounds.width - width) / 2
+        let y = (bounds.height - d) / 2
+        fill.setFill()
+        for _ in 0..<dots {
+            NSBezierPath(ovalIn: NSRect(x: x, y: y, width: d, height: d)).fill()
+            x += d + Self.spacing
+        }
+    }
 }
