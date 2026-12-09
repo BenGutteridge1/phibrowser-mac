@@ -8,6 +8,13 @@ on:
     branches: [phi-plus]
   workflow_dispatch:
 
+# A newer push supersedes a build still running: the Xcode 27 runners are
+# scarce, and a second job queued behind the first can wait out GitHub's
+# 15-minute pickup limit and fail without building.
+concurrency:
+  group: phi-plus-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     # Phi 2.18 needs the Xcode 27 compiler: Xcode 26.6 (macos-26's newest)
