@@ -179,6 +179,8 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Phi+ lets Psi on your phone find it over your Wi-Fi, to send tabs back and forth.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Phi+ asks Apple Mail to open its reply window when you reply from the Gmail card.</string>
 	<key>NSAppleScriptEnabled</key>
 	<true/>
 	<key>NSRequiresAquaSystemAppearance</key>

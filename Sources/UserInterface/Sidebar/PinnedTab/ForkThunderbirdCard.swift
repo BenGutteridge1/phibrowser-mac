@@ -16,6 +16,9 @@ struct ForkThunderbirdCardView: View {
     /// The native list takes a row's click for its selection, so a click
     /// reaches the row as a selection; it opens the message and clears.
     @State private var clickedMessageId: Int?
+    /// Redraws the card when its buttons switch between Thunderbird and
+    /// Apple Mail (`ForkThunderbirdMail.usesAppleMail` reads the setting).
+    @AppStorage(ForkSettings.Key.mailCardActionsApp) private var actionsApp: MailCardActionsApp = .thunderbird
 
     var body: some View {
         ZStack {
@@ -26,7 +29,7 @@ struct ForkThunderbirdCardView: View {
                 VStack(spacing: 0) {
                     header
                     Divider()
-                    if mail.addonNeedsUpdate {
+                    if mail.addonNeedsUpdate || (actionsApp == .appleMail && mail.addonUpdateAvailable) {
                         updateBar
                         Divider()
                     } else if mail.status == .connecting {
@@ -62,8 +65,11 @@ struct ForkThunderbirdCardView: View {
     /// A slim notice above the list while the add-on is out of date.
     private var updateBar: some View {
         HStack(spacing: 6) {
-            Text(NSLocalizedString("pinnedPreview.mail.update.bar", value: "Update the Phi+ Mail add-on to read mail here.",
-                comment: "Thunderbird mail card - slim notice above the list when the Thunderbird add-on is out of date"))
+            Text(mail.addonNeedsUpdate
+                 ? NSLocalizedString("pinnedPreview.mail.update.bar", value: "Update the Phi+ Mail add-on to read mail here.",
+                     comment: "Thunderbird mail card - slim notice above the list when the Thunderbird add-on is out of date")
+                 : NSLocalizedString("pinnedPreview.mail.update.appleMailBar", value: "Update the Phi+ Mail add-on to reply and open messages in Apple Mail.",
+                     comment: "Thunderbird mail card - slim notice above the list when the card's buttons use Apple Mail and the Thunderbird add-on is too old to tell Apple Mail which message"))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
@@ -242,6 +248,7 @@ private struct ForkMailRow: View {
     let message: ForkThunderbirdMail.Message
     let mail: ForkThunderbirdMail
     @State private var isHovering = false
+    @AppStorage(ForkSettings.Key.mailCardActionsApp) private var actionsApp: MailCardActionsApp = .thunderbird
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
@@ -306,11 +313,20 @@ private struct ForkMailRow: View {
             }
             Button(Self.archiveTitle) { mail.archive(message) }
             Divider()
-            Button(NSLocalizedString("pinnedPreview.mail.open", value: "Open in Thunderbird",
-                comment: "Thunderbird mail card - context menu item that opens the message in Thunderbird")) {
+            Button(ForkMailRow.openTitle(appleMail: actionsApp == .appleMail)) {
                 mail.open(message)
             }
         }
+    }
+
+    /// "Open in Thunderbird", or "Open in Mail" when the card's buttons use
+    /// Apple Mail.
+    static func openTitle(appleMail: Bool) -> String {
+        appleMail
+            ? NSLocalizedString("pinnedPreview.mail.openInAppleMail", value: "Open in Mail",
+                comment: "Thunderbird mail card - menu item and button that opens the message in Apple Mail, when the card's buttons use Apple Mail")
+            : NSLocalizedString("pinnedPreview.mail.open", value: "Open in Thunderbird",
+                comment: "Thunderbird mail card - context menu item that opens the message in Thunderbird")
     }
 
     static var archiveTitle: String {
@@ -366,6 +382,7 @@ struct ForkMailReaderView: View {
     @Environment(\.colorScheme) private var colorScheme
     /// In dark mode, show messages darkened instead of as designed.
     @AppStorage(ForkSettings.Key.mailMessagesDark) private var showsMessagesDark = false
+    @AppStorage(ForkSettings.Key.mailCardActionsApp) private var actionsApp: MailCardActionsApp = .thunderbird
     /// Set when the content hasn't arrived after a while.
     @State private var isSlow = false
 
@@ -420,8 +437,7 @@ struct ForkMailReaderView: View {
                 .help(NSLocalizedString("pinnedPreview.mail.markUnread", value: "Mark as Unread",
                     comment: "Thunderbird mail card - context menu item that marks the message unread"))
             Button { mail.open(message) } label: { Image(systemName: "arrow.up.forward.app") }
-                .help(NSLocalizedString("pinnedPreview.mail.open", value: "Open in Thunderbird",
-                    comment: "Thunderbird mail card - context menu item that opens the message in Thunderbird"))
+                .help(ForkMailRow.openTitle(appleMail: actionsApp == .appleMail))
         }
         .buttonStyle(.borderless)
         .font(.system(size: 13, weight: .medium))
@@ -496,8 +512,7 @@ struct ForkMailReaderView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(NSLocalizedString("pinnedPreview.mail.open", value: "Open in Thunderbird",
-                comment: "Thunderbird mail card - context menu item that opens the message in Thunderbird")) {
+            Button(ForkMailRow.openTitle(appleMail: actionsApp == .appleMail)) {
                 mail.open(message)
             }
         }

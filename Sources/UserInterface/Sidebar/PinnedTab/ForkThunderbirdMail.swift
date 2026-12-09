@@ -30,6 +30,9 @@ final class ForkThunderbirdMail: ObservableObject {
         var read: Bool
         let flagged: Bool
         let preview: String
+        /// The Message-ID header, without angle brackets, to find the same
+        /// message in Apple Mail. Empty from add-ons older than version 5.
+        let messageId: String
 
         /// "Name <address>" → Name; a bare address stays as it is.
         var senderName: String {
@@ -64,7 +67,10 @@ final class ForkThunderbirdMail: ObservableObject {
     static let thunderbirdBundleId = "org.mozilla.thunderbird"
     /// The add-on version this Phi+ expects (its `hello` message). An older
     /// add-on keeps working for the list; the card asks to update it.
-    static let currentAddonVersion = 4
+    static let currentAddonVersion = 5
+    /// The oldest add-on that can send a message's content to read in the
+    /// card. Version 5 added Message-IDs, for the Apple Mail buttons.
+    static let readingAddonVersion = 4
     static let hostName = "com.bengutteridge.phiplus.mail"
     static let addonId = "phiplus-mail@bengutteridge"
 
@@ -79,7 +85,10 @@ final class ForkThunderbirdMail: ObservableObject {
     @Published private(set) var openedBody: Body?
     private var bodyRequestedAt: Date?
 
-    var addonNeedsUpdate: Bool { isConnected && (addonVersion ?? 0) < Self.currentAddonVersion }
+    /// The add-on is too old to read messages in the card.
+    var addonNeedsUpdate: Bool { isConnected && (addonVersion ?? 0) < Self.readingAddonVersion }
+    /// A newer add-on is available: the card shows a slim notice.
+    var addonUpdateAvailable: Bool { isConnected && (addonVersion ?? 0) < Self.currentAddonVersion }
 
     var status: Status {
         if isConnected { return .connected }
@@ -131,7 +140,14 @@ final class ForkThunderbirdMail: ObservableObject {
 
     func refresh() { send(["cmd": "refresh"]) }
 
+    /// Shows `message` in Thunderbird, or in Apple Mail when the card's
+    /// buttons use it (`ForkSettings.mailCardActionsApp`).
     func open(_ message: Message) {
+        if usesAppleMail {
+            setRead(message, true)
+            ForkAppleMail.open(messageId: message.messageId)
+            return
+        }
         send(["cmd": "open", "id": message.id])
         setLocalRead(message.id, true)
         activateThunderbird()
@@ -202,16 +218,28 @@ final class ForkThunderbirdMail: ObservableObject {
     private var archivedAt: [Int: Date] = [:]
     private static let listAnimation = Animation.easeInOut(duration: 0.28)
 
-    /// Opens Thunderbird's reply window for `message`, ready to type.
+    /// Opens the reply window for `message`, ready to type: Thunderbird's,
+    /// or Apple Mail's when the card's buttons use it.
     func reply(_ message: Message, all: Bool) {
+        if usesAppleMail {
+            ForkAppleMail.reply(messageId: message.messageId, all: all)
+            return
+        }
         send(["cmd": "reply", "id": message.id, "all": all])
         activateThunderbird()
     }
 
     func compose() {
+        if usesAppleMail {
+            ForkAppleMail.compose()
+            return
+        }
         send(["cmd": "compose"])
         activateThunderbird()
     }
+
+    /// The card's compose, reply and open buttons go to Apple Mail.
+    var usesAppleMail: Bool { ForkSettings.mailCardActionsApp == .appleMail }
 
     func openThunderbird() {
         if activateThunderbird() { return }
@@ -272,7 +300,8 @@ final class ForkThunderbirdMail: ObservableObject {
                                date: Date(timeIntervalSince1970: millis / 1000),
                                read: item["read"] as? Bool ?? true,
                                flagged: item["flagged"] as? Bool ?? false,
-                               preview: item["preview"] as? String ?? "")
+                               preview: item["preview"] as? String ?? "",
+                               messageId: item["messageId"] as? String ?? "")
             }.filter { archivedAt[$0.id] == nil }
             // Rows that arrive or leave (new mail, changes in Thunderbird)
             // slide in and out like an archived one, rather than jumping.
@@ -389,7 +418,7 @@ final class ForkThunderbirdMail: ObservableObject {
       "manifest_version": 2,
       "name": "Phi+ Mail",
       "description": "Shows your latest mail in the Gmail pinned tab's card in Phi+.",
-      "version": "1.4",
+      "version": "1.5",
       "browser_specific_settings": {
         "gecko": { "id": "phiplus-mail@bengutteridge", "strict_min_version": "128.0" }
       },
@@ -425,7 +454,7 @@ final class ForkThunderbirdMail: ObservableObject {
         port = null;
         scheduleReconnect();
       });
-      port.postMessage({ type: "hello", version: 4 });
+      port.postMessage({ type: "hello", version: 5 });
       scheduleSnapshot(0);
     }
 
@@ -508,6 +537,7 @@ final class ForkThunderbirdMail: ObservableObject {
             read: !!m.read,
             flagged: !!m.flagged,
             preview: previews.get(key) || "",
+            messageId: m.headerMessageId || "",
             header: m,
             key
           });
@@ -609,6 +639,118 @@ final class ForkThunderbirdMail: ObservableObject {
     messenger.messages.onMoved.addListener(() => scheduleSnapshot());
     messenger.messages.onDeleted.addListener(() => scheduleSnapshot());
     connect();
+    """#
+}
+
+// MARK: - Apple Mail
+
+/// Fork: the Thunderbird card's compose, reply and open buttons when they
+/// use Apple Mail (`ForkSettings.mailCardActionsApp`). Mail finds the same
+/// message by its Message-ID: `message:` links open it, and replying asks
+/// Mail through AppleScript, since Mail has no link for a reply.
+enum ForkAppleMail {
+    static let bundleId = "com.apple.mail"
+
+    /// A new message, as Mail's New Message button.
+    @MainActor
+    static func compose() {
+        guard let url = URL(string: "mailto:") else { return }
+        openInMail(url)
+    }
+
+    /// The message in a Mail window. Without its Message-ID (an older
+    /// add-on), Mail just comes forward.
+    @MainActor
+    static func open(messageId: String) {
+        guard let url = messageURL(messageId) else {
+            activateMail()
+            return
+        }
+        openInMail(url)
+    }
+
+    /// Mail's own Reply or Reply All window for the message. If Mail can't
+    /// find it in its inboxes, it opens the message instead.
+    @MainActor
+    static func reply(messageId: String, all: Bool) {
+        guard !messageId.isEmpty else {
+            activateMail()
+            return
+        }
+        // A Mail that is only starting up has no messages yet: the script
+        // keeps looking for a few seconds.
+        let attempts = NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).isEmpty ? 10 : 1
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = runReplyScript(messageId: messageId, all: all, attempts: attempts)
+            AppLogInfo("[ForkAppleMail] reply: \(result)")
+            guard result != "ok" else { return }
+            DispatchQueue.main.async { open(messageId: messageId) }
+        }
+    }
+
+    /// `message://<id>`, the link Mail opens a message from.
+    static func messageURL(_ messageId: String) -> URL? {
+        let id = messageId.trimmingCharacters(in: CharacterSet(charactersIn: "<> "))
+        guard !id.isEmpty else { return nil }
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._@")
+        guard let encoded = id.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        return URL(string: "message://%3C\(encoded)%3E")
+    }
+
+    @MainActor
+    private static func openInMail(_ url: URL) {
+        guard let mail = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) else { return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        NSWorkspace.shared.open([url], withApplicationAt: mail, configuration: configuration)
+    }
+
+    @MainActor
+    private static func activateMail() {
+        guard let mail = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) else { return }
+        NSWorkspace.shared.openApplication(at: mail, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    /// Runs `replyScript` in `osascript`, off the main thread: finding the
+    /// message can take Mail a moment. The Message-ID goes in as an
+    /// argument, never into the script's text.
+    private static func runReplyScript(messageId: String, all: Bool, attempts: Int) -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        process.arguments = ["-e", replyScript, messageId.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")), all ? "1" : "0", String(attempts)]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = output
+        do { try process.run() } catch { return "error: \(error)" }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    private static let replyScript = #"""
+    on run argv
+        set theId to item 1 of argv
+        set toAll to (item 2 of argv) is "1"
+        set attempts to (item 3 of argv) as integer
+        tell application "Mail"
+            set found to missing value
+            repeat attempts times
+                try
+                    set found to first message of inbox whose message id is theId
+                on error errText number errNum
+                    -- -1743: macOS hasn't let Phi+ control Mail.
+                    if errNum is -1743 then return "denied"
+                end try
+                if found is not missing value then exit repeat
+                if attempts > 1 then delay 1
+            end repeat
+            if found is missing value then return "notfound"
+            reply found opening window yes reply to all toAll
+            activate
+        end tell
+        return "ok"
+    end run
     """#
 }
 

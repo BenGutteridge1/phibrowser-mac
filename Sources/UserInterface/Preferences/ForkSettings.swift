@@ -43,6 +43,24 @@ enum GmailCardSource: String, CaseIterable, Identifiable {
     }
 }
 
+/// Where the Thunderbird card's New Message, Reply, Reply All and Open
+/// buttons go. The list itself always comes from Thunderbird.
+enum MailCardActionsApp: String, CaseIterable, Identifiable {
+    case thunderbird
+    case appleMail
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .thunderbird:
+            return NSLocalizedString("settings.spaces.fork.mailCardActionsApp.thunderbird", value: "Thunderbird", comment: "Mail card buttons option - the card's buttons open Thunderbird")
+        case .appleMail:
+            return NSLocalizedString("settings.spaces.fork.mailCardActionsApp.appleMail", value: "Apple Mail", comment: "Mail card buttons option - the card's buttons open Apple Mail")
+        }
+    }
+}
+
 /// What the TickTick pinned tab's hover card shows.
 enum TickTickCardSource: String, CaseIterable, Identifiable {
     /// TickTick's mobile site, live in the card.
@@ -104,6 +122,8 @@ enum ForkSettings {
         static let thunderbirdAddonSeen = "fork.thunderbirdAddonSeen"
         /// The Thunderbird card shows messages darkened in dark mode.
         static let mailMessagesDark = "fork.mailMessagesDark"
+        /// The app the Thunderbird card's compose, reply and open buttons use.
+        static let mailCardActionsApp = "fork.mailCardActionsApp"
         static let hidesFullscreenExitHint = "fork.hidesFullscreenExitHint"
         static let videoPiPButtonEnabled = "fork.videoPiPButtonEnabled"
         static let autoplayControlEnabled = "fork.autoplay.enabled"
@@ -166,6 +186,12 @@ enum ForkSettings {
     /// What the Gmail pinned tab's card shows. The website by default.
     static var gmailCardSource: GmailCardSource {
         UserDefaults.standard.string(forKey: Key.gmailCardSource).flatMap(GmailCardSource.init(rawValue:)) ?? .website
+    }
+
+    /// The app the Thunderbird card's compose, reply and open buttons use.
+    /// Thunderbird by default.
+    static var mailCardActionsApp: MailCardActionsApp {
+        UserDefaults.standard.string(forKey: Key.mailCardActionsApp).flatMap(MailCardActionsApp.init(rawValue:)) ?? .thunderbird
     }
 
     /// What the TickTick pinned tab's card shows. The native task list by default.

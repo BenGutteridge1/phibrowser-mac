@@ -59388,6 +59388,78 @@
         }
       }
     },
+    "pinnedPreview.mail.openInAppleMail" : {
+      "comment" : "Thunderbird mail card - menu item and button that opens the message in Apple Mail, when the card's buttons use Apple Mail",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open in Mail"
+          }
+        }
+      }
+    },
+    "pinnedPreview.mail.update.appleMailBar" : {
+      "comment" : "Thunderbird mail card - slim notice above the list when the card's buttons use Apple Mail and the Thunderbird add-on is too old to tell Apple Mail which message",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Update the Phi+ Mail add-on to reply and open messages in Apple Mail."
+          }
+        }
+      }
+    },
+    "settings.spaces.fork.mailCardActionsApp.appleMail" : {
+      "comment" : "Mail card buttons option - the card's buttons open Apple Mail",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Apple Mail"
+          }
+        }
+      }
+    },
+    "settings.spaces.fork.mailCardActionsApp.description" : {
+      "comment" : "Spaces settings - description under the mail card buttons picker",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New Message, Reply, Reply All and Open go to this app. The list still comes from Thunderbird, and Archive and Mark as Read work in the card."
+          }
+        }
+      }
+    },
+    "settings.spaces.fork.mailCardActionsApp.thunderbird" : {
+      "comment" : "Mail card buttons option - the card's buttons open Thunderbird",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Thunderbird"
+          }
+        }
+      }
+    },
+    "settings.spaces.fork.mailCardActionsApp.title" : {
+      "comment" : "Spaces settings - picker for the app the Thunderbird mail card's New Message, Reply and Open buttons use",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Mail card buttons open"
+          }
+        }
+      }
+    },
     "pinnedPreview.mail.open" : {
       "comment" : "Thunderbird mail card - context menu item that opens the message in Thunderbird",
       "extractionState" : "extracted_with_value",
