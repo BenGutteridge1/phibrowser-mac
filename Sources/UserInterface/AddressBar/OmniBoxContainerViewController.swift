@@ -65,6 +65,9 @@ final class OmniBoxContainerViewController: NSViewController {
     private let dockedBarWidth: CGFloat = 340
     private let dockedEdgeInset: CGFloat = 18
     private let dockedTopInset: CGFloat = 40
+    /// Fork: the next hide is a deliberate close (Escape, ⌘W, a submission),
+    /// which drops what was typed instead of keeping it as a draft.
+    private var dropsDraftOnHide = false
     private var needsShowAnimation = false
     private var animationOn = false
     private var presentationGeneration: UInt64 = 0
@@ -291,7 +294,9 @@ final class OmniBoxContainerViewController: NSViewController {
             showOmniboxReletiveToAdressView(omniBoxController?.contentSize ?? .zero)
         }
         reclaimKeyFromChildWindow()
+        let restoredDraft = omniBoxController?.restoreDraft(fromAddressBar: fromAddressBar) ?? false
         omniBoxController?.focusTextField()
+        if restoredDraft { omniBoxController?.placeCaretAtEnd() }
         observeFocusingTabChange()
         postInWindowOverlayVisibility(true)
     }
@@ -362,6 +367,8 @@ final class OmniBoxContainerViewController: NSViewController {
     }
 
     func hideOmniBox(fromAddressBar: Bool = false) {
+        omniBoxController?.storeDraft(discarding: dropsDraftOnHide)
+        dropsDraftOnHide = false
         presentationGeneration += 1
         let generation = presentationGeneration
         omniBoxController?.endV2Presentation()
@@ -843,6 +850,7 @@ final class OmniBoxContainerViewController: NSViewController {
         if event.keyCode == 53 {
             escapeDismissalPanel = view.window
             escapeDismissalWindow = view.window?.parent ?? view.window
+            dropsDraftOnHide = true
             hideOmniBox()
             return nil
         }
@@ -857,6 +865,7 @@ final class OmniBoxContainerViewController: NSViewController {
         }
 
         if isCommandKeyPressed && event.charactersIgnoringModifiers == "w" {
+            dropsDraftOnHide = true
             hideOmniBox()
             return nil
         }
@@ -875,6 +884,7 @@ final class OmniBoxContainerViewController: NSViewController {
 
 extension OmniBoxContainerViewController: OmniBoxActionDelegate {
     func omniBoxDidClear() {
+        dropsDraftOnHide = true
         hideOmniBox(fromAddressBar: false)
     }
 }

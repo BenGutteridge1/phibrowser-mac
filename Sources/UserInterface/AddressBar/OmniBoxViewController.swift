@@ -480,6 +480,57 @@ class OmniBoxViewController: NSViewController {
         view.window?.makeFirstResponder(textField)
     }
     
+    // MARK: - Fork: unsent drafts
+
+    /// Fork: text typed and left without submitting (a click elsewhere, a tab
+    /// switch, the shortcut again) comes back when the box next opens the
+    /// same way: one draft for a new search (⌘T), one for editing a page's
+    /// address (⌘L), kept for that page. Submitting, Escape and ⌘W drop it.
+    private var newSearchDraft: String?
+    private var addressDraft: (tabId: Int, text: String)?
+    private var draftSessionOpen = false
+    private var draftSessionFromAddressBar = false
+    /// What the box opened with (a page's address), which isn't a draft.
+    private var draftSessionOpeningText = ""
+    private var submittedSinceDraftChange = false
+
+    /// Puts back the draft for this kind of opening, after any prefill.
+    /// Returns whether it did.
+    func restoreDraft(fromAddressBar: Bool) -> Bool {
+        draftSessionOpen = true
+        draftSessionFromAddressBar = fromAddressBar
+        submittedSinceDraftChange = false
+        draftSessionOpeningText = viewModel.state.inputText
+        guard !viewModel.isChoosingSplitPane, viewModel.selectedSearchEngine == nil else { return false }
+        let draft = fromAddressBar
+            ? addressDraft.flatMap { $0.tabId == viewModel.currentTab?.guid ? $0.text : nil }
+            : newSearchDraft
+        guard let draft else { return false }
+        viewModel.updateInputText(draft, suppressAutoComplete: true)
+        return true
+    }
+
+    /// Keeps or drops the draft as the box closes.
+    func storeDraft(discarding: Bool) {
+        guard draftSessionOpen else { return }
+        draftSessionOpen = false
+        guard !viewModel.isChoosingSplitPane else { return }
+        let text = viewModel.state.inputText
+        let keeps = !discarding && !submittedSinceDraftChange && viewModel.selectedSearchEngine == nil
+            && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && text != draftSessionOpeningText
+        if draftSessionFromAddressBar {
+            addressDraft = keeps ? viewModel.currentTab.map { ($0.guid, text) } : nil
+        } else {
+            newSearchDraft = keeps ? text : nil
+        }
+    }
+
+    /// A restored draft is continued, not replaced: the caret goes after it.
+    func placeCaretAtEnd() {
+        textField.selectToEnd()
+    }
+
     func reset() {
         viewModel.skipsHistory = false
         historyButton.isOn = false
@@ -515,6 +566,7 @@ class OmniBoxViewController: NSViewController {
     }
 
     func confirmSelection(commandKeyPressed: Bool = false) {
+        submittedSinceDraftChange = true
         viewModel.handleEnterPressed(commandKeyPressed: commandKeyPressed)
     }
     
@@ -645,16 +697,19 @@ extension OmniBoxViewController: OmniBoxTextFieldDelegate {
     }
     
     func omniBoxTextFieldDidReceiveEnterEvent(_ textField: OmniBoxTextField, commandKeyPressed: Bool) -> Bool {
+        submittedSinceDraftChange = true
         viewModel.handleEnterPressed(commandKeyPressed: commandKeyPressed)
         return true
     }
 
     func omniBoxTextFieldDidReceiveLiteralEnterEvent(_ textField: OmniBoxTextField, typedText: String) -> Bool {
-        viewModel.searchTypedText(typedText)
+        submittedSinceDraftChange = true
+        return viewModel.searchTypedText(typedText)
     }
     
     
     func omniBoxTextFieldDidChange(_ textField: OmniBoxTextField, suppressAutoComplete: Bool) {
+        submittedSinceDraftChange = false
         viewModel.updateInputText(textField.stringValue, suppressAutoComplete: suppressAutoComplete)
     }
     
@@ -671,6 +726,7 @@ extension OmniBoxViewController: OmniBoxTextFieldDelegate {
 
 extension OmniBoxViewController: OmniBoxSuggestionViewDelegate {
     func suggestionView(_ suggestionView: OmniBoxSuggestionView, didClickSuggestion suggestion: OmniBoxSuggestion, at index: Int) {
+        submittedSinceDraftChange = true
         viewModel.clickSuggestionAtIndex(index)
     }
     
