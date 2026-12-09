@@ -2493,6 +2493,40 @@ class WebContentContainerViewController: NSViewController {
          contentLayout.containerCornerRadius, contentLayout.edgeSpacing)
     }
 
+    /// The page card's backing, the bottom of everything the page area draws.
+    var pageCardView: NSView { pageAreaBackdrop }
+
+    /// Whether the page card's backing hides every point of `host`, an
+    /// ancestor, that the window shows: an opaque fill, at rest and fully
+    /// shown, over all of `host`. A rounded corner leaves a gap beside the
+    /// card, so one only counts on a card that reaches the window's corners,
+    /// in a window that rounds them over its own (fullscreen does not).
+    /// `ShellContentHostViewController` switches its blur off under it.
+    func pageCardCovers(_ host: NSView) -> Bool {
+        guard isViewLoaded, let window = host.window, let card = pageAreaBackdrop.layer,
+              let fill = card.backgroundColor, fill.alpha > 0.999 else { return false }
+        var node: NSView? = pageAreaBackdrop
+        while let current = node, current !== host {
+            guard !current.isHidden, current.alphaValue > 0.999 else { return false }
+            if let layer = current.layer {
+                guard layer.opacity > 0.999, CATransform3DIsIdentity(layer.transform),
+                      layer.animationKeys()?.isEmpty != false else { return false }
+            }
+            node = current.superview
+        }
+        guard node === host else { return false }
+        let frame = pageAreaBackdrop.convert(pageAreaBackdrop.bounds, to: host)
+        let bounds = host.bounds
+        guard frame.minX <= bounds.minX + 0.5, frame.minY <= bounds.minY + 0.5,
+              frame.maxX >= bounds.maxX - 0.5, frame.maxY >= bounds.maxY - 0.5 else { return false }
+        guard card.cornerRadius > 0, !card.maskedCorners.isEmpty else { return true }
+        guard !window.styleMask.contains(.fullScreen) else { return false }
+        let inWindow = pageAreaBackdrop.convert(pageAreaBackdrop.bounds, to: nil)
+        let size = window.frame.size
+        return inWindow.minX <= 0.5 && inWindow.minY <= 0.5
+            && inWindow.maxX >= size.width - 0.5 && inWindow.maxY >= size.height - 0.5
+    }
+
     /// Mirror of `WebContentViewController.updateSplitViewLeadingInset`, so
     /// the backdrop hugs the same leading edge the mounted panel uses.
     private var pageAreaInsets: (leading: CGFloat, trailing: CGFloat) {

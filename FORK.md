@@ -67,6 +67,15 @@ defaults write com.bengutteridge.phiplus PhiVerboseLogging -bool YES
 
 and a relaunch.
 
+While the page card covers the whole page area (edge to edge with the sidebar collapsed),
+the window backdrop's blur under it is switched off: it cannot show there, and the window
+server would otherwise redraw it on every frame of an animating page, a video or a scroll.
+To keep it on for comparison:
+
+```sh
+defaults write com.bengutteridge.phiplus fork.keepsCoveredBackdropBlur -bool YES
+```
+
 ## Phi Browser Framework
 
 Built with Phi Browser Framework, part of the Phi Browser project. Copyright Phinomenon Inc.

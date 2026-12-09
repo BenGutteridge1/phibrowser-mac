@@ -893,12 +893,21 @@ final class ShellContentHostViewController: NSViewController, BrowserThemeContex
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.followLayoutMode() }
         }
+        view.postsFrameChangedNotifications = true
+        hostFrameObserver = NotificationCenter.default.addObserver(
+            forName: NSView.frameDidChangeNotification, object: view, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.noteCoverageMayChange() }
+        }
     }
 
     private var layoutModeObserver: NSObjectProtocol?
+    private var hostFrameObserver: NSObjectProtocol?
 
     deinit {
         if let layoutModeObserver { NotificationCenter.default.removeObserver(layoutModeObserver) }
+        if let hostFrameObserver { NotificationCenter.default.removeObserver(hostFrameObserver) }
+        if let pageCardFrameObserver { NotificationCenter.default.removeObserver(pageCardFrameObserver) }
     }
 
     /// Comfortable's top bar sits on this backdrop, so the Space's palette
@@ -911,6 +920,7 @@ final class ShellContentHostViewController: NSViewController, BrowserThemeContex
     func followTheme(of session: SpaceSessionController?) {
         themeSession = session
         backdrop.rebindThemeProvider()
+        noteCoverageMayChange()
     }
 
     /// The presented page tree's card, for a sidebar toggle's mask.
@@ -930,6 +940,9 @@ final class ShellContentHostViewController: NSViewController, BrowserThemeContex
 
     /// See `WebContentContainerViewController.setBackdropPaintsPageBackground(_:)`.
     func setPageBackdropPaintsPageBackground(_ paints: Bool) {
+        // Called as a sidebar toggle takes off (true) and lands (false).
+        sidebarToggleInFlight = paints
+        noteCoverageMayChange()
         guard let controller = themeSession?.mainSplitViewController, controller.isViewLoaded else { return }
         controller.webContentContainerViewController.setBackdropPaintsPageBackground(paints)
     }
@@ -942,6 +955,7 @@ final class ShellContentHostViewController: NSViewController, BrowserThemeContex
     /// keeps its frame and catches up in `install`, so a sidebar toggle or
     /// window resize doesn't lay out and resize every resident Space's page.
     func host(_ contentView: NSView) {
+        hostedTrees.add(contentView)
         guard contentView.superview !== view else { return }
         contentView.removeFromSuperview()
         contentView.isHidden = true
@@ -949,6 +963,7 @@ final class ShellContentHostViewController: NSViewController, BrowserThemeContex
         contentView.autoresizingMask = []
         contentView.wantsLayer = true
         view.addSubview(contentView)
+        noteCoverageMayChange()
     }
 
     func install(_ contentView: NSView) {
@@ -965,6 +980,7 @@ final class ShellContentHostViewController: NSViewController, BrowserThemeContex
                 return .orderedSame
             }, context: presented)
         }
+        noteCoverageMayChange()
     }
 
     func conceal(_ contentView: NSView) {
@@ -972,10 +988,99 @@ final class ShellContentHostViewController: NSViewController, BrowserThemeContex
         contentView.layer?.transform = CATransform3DIdentity
         contentView.isHidden = true
         contentView.autoresizingMask = []
+        noteCoverageMayChange()
     }
 
     func evict(_ contentView: NSView) {
         contentView.removeFromSuperview()
         contentView.isHidden = false
+        hostedTrees.remove(contentView)
+        noteCoverageMayChange()
+    }
+
+    // MARK: - Fork: the backdrop under a page that covers it
+
+    /// Page trees this host holds, presented or resident.
+    private let hostedTrees = NSHashTable<NSView>.weakObjects()
+    /// From a sidebar toggle's take-off to its landing, while the column
+    /// slides along the page area's edge (`setPageBackdropPaintsPageBackground`).
+    private var sidebarToggleInFlight = false
+    /// The presented tree's page card, watched for frame changes.
+    private weak var observedPageCard: NSView?
+    private var pageCardFrameObserver: NSObjectProtocol?
+    private var coverageCheckGeneration = 0
+
+    /// `defaults write <bundle id> fork.keepsCoveredBackdropBlur -bool YES`
+    /// keeps the blur live under a covering page, to compare the two.
+    private static let keepsCoveredBackdropBlur =
+        UserDefaults.standard.bool(forKey: "fork.keepsCoveredBackdropBlur")
+
+    /// Switches the backdrop's blur off while the presented page card hides
+    /// every point of it the window shows (an edge-to-edge page with the
+    /// sidebar collapsed), and back to following the window's active state
+    /// otherwise. The window server draws a live behind-window blur again
+    /// wherever anything above it changes, so a page that animates, plays a
+    /// video or scrolls had it redraw a blur nobody could see on every frame,
+    /// about as much GPU time again as compositing the page. Covered, the
+    /// window looks the same either way.
+    ///
+    /// Whatever uncovers the backdrop comes through here as it starts: a
+    /// hosting change (a Space switch's slide puts a second tree up), a
+    /// sidebar toggle's take-off, the page area's resize, a page card that
+    /// moves or resizes. Each check is repeated as what started it settles
+    /// (a slide's landing, a fade-in), since covering again needs no hurry.
+    private func noteCoverageMayChange() {
+        updateBackdropCoverage()
+        coverageCheckGeneration &+= 1
+        let generation = coverageCheckGeneration
+        for delay in [0.5, 1.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.coverageCheckGeneration == generation else { return }
+                self.updateBackdropCoverage()
+            }
+        }
+    }
+
+    private func updateBackdropCoverage() {
+        guard isViewLoaded else { return }
+        let covered = !Self.keepsCoveredBackdropBlur && pageCardCoversBackdrop()
+        let state: NSVisualEffectView.State = covered ? .inactive : .followsWindowActiveState
+        if backdrop.state != state {
+            backdrop.state = state
+        }
+    }
+
+    private func pageCardCoversBackdrop() -> Bool {
+        guard let controller = themeSession?.mainSplitViewController, controller.isViewLoaded else {
+            return false
+        }
+        let container = controller.webContentContainerViewController
+        observePageCard(container.isViewLoaded ? container.pageCardView : nil)
+        guard !sidebarToggleInFlight, view.window != nil, container.isViewLoaded else { return false }
+        let tree = controller.view
+        guard tree.superview === view, !tree.isHidden else { return false }
+        // A Space switch's slide keeps both trees up, with the backdrop in the
+        // seam between their cards.
+        for other in hostedTrees.allObjects
+        where other !== tree && other.superview === view && !other.isHidden {
+            return false
+        }
+        return container.pageCardCovers(view)
+    }
+
+    private func observePageCard(_ card: NSView?) {
+        guard card !== observedPageCard || (card != nil && pageCardFrameObserver == nil) else { return }
+        if let pageCardFrameObserver {
+            NotificationCenter.default.removeObserver(pageCardFrameObserver)
+        }
+        pageCardFrameObserver = nil
+        observedPageCard = card
+        guard let card else { return }
+        card.postsFrameChangedNotifications = true
+        pageCardFrameObserver = NotificationCenter.default.addObserver(
+            forName: NSView.frameDidChangeNotification, object: card, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.noteCoverageMayChange() }
+        }
     }
 }
