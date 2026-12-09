@@ -482,10 +482,11 @@ class OmniBoxViewController: NSViewController {
     
     // MARK: - Fork: unsent drafts
 
-    /// Fork: text typed and left without submitting (a click elsewhere, a tab
-    /// switch, the shortcut again) comes back when the box next opens the
-    /// same way: one draft for a new search (⌘T), one for editing a page's
-    /// address (⌘L), kept for that page. Submitting, Escape and ⌘W drop it.
+    /// Fork: text typed and left without submitting (Escape, a click
+    /// elsewhere, a tab switch, the shortcut again) comes back when the box
+    /// next opens the same way: one draft for a new search (⌘T), one for
+    /// editing a page's address (⌘L), kept for that page. Submitting and ⌘W
+    /// drop it.
     private var newSearchDraft: String?
     private var addressDraft: (tabId: Int, text: String)?
     private var draftSessionOpen = false
