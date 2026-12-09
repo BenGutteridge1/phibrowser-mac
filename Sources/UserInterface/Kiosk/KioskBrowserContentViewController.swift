@@ -290,9 +290,18 @@ final class KioskBrowserContentViewController: NSViewController {
         }
     }
 
+    /// Fork: the area the page fills, below the toolbar.
+    var pageAreaView: NSView { webContentHost }
+
     private func focusPageIfUnclaimed() {
         guard let window = view.window,
-              window.firstResponder == nil || window.firstResponder === window,
+              window.firstResponder == nil || window.firstResponder === window else { return }
+        focusPage()
+    }
+
+    /// Hands keyboard focus to the page.
+    func focusPage() {
+        guard let window = view.window,
               let tab = state.focusingTab,
               let focusedView = tab.webContentView,
               window.makeFirstResponder(focusedView) else { return }

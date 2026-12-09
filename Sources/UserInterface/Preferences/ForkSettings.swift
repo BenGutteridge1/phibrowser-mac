@@ -141,8 +141,9 @@ enum ForkSettings {
         /// window rather than centred.
         static let omniboxDocked = "fork.omnibox.docked"
         static let omniboxDockPosition = "fork.omnibox.dockPosition"
-        /// Suggestion rows show single-colour line icons traced from each
-        /// site's favicon instead of the full-colour favicon.
+        static let omniboxDockShape = "fork.omnibox.dockShape"
+        /// Suggestion rows show single-colour line icons instead of the
+        /// full-colour favicons.
         static let omniboxLineIcons = "fork.omnibox.lineIcons"
         static let tabCardsShowsReader = "fork.tabCards.showsReader"
         static let tabCardsShowsCopyLink = "fork.tabCards.showsCopyLink"
@@ -257,6 +258,9 @@ enum ForkSettings {
     static var omniboxDockPosition: OmniboxDockPosition {
         UserDefaults.standard.string(forKey: Key.omniboxDockPosition).flatMap(OmniboxDockPosition.init) ?? .bottomCenter
     }
+    static var omniboxDockShape: OmniboxDockShape {
+        UserDefaults.standard.string(forKey: Key.omniboxDockShape).flatMap(OmniboxDockShape.init) ?? .rounded
+    }
     static var tabCardsShowsReader: Bool { bool(Key.tabCardsShowsReader, default: true) }
     static var tabCardsShowsCopyLink: Bool { bool(Key.tabCardsShowsCopyLink, default: true) }
     static var tabCardsShowsAutoplay: Bool { bool(Key.tabCardsShowsAutoplay, default: true) }
@@ -357,6 +361,28 @@ enum ForkSettings {
     static var spaceSwitcherUsesDots: Bool {
         get { UserDefaults.standard.bool(forKey: Key.spaceSwitcherUsesDots) }
         set { UserDefaults.standard.set(newValue, forKey: Key.spaceSwitcherUsesDots) }
+    }
+}
+
+/// Fork: the outline of the docked search bar (its history button stays a circle).
+enum OmniboxDockShape: String, CaseIterable, Identifiable {
+    case rounded, pill
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .rounded: return "Rounded rectangle"
+        case .pill: return "Pill"
+        }
+    }
+
+    /// The corner radius for a control `height` tall.
+    func cornerRadius(forHeight height: CGFloat) -> CGFloat {
+        switch self {
+        case .rounded: return min(10, height / 2)
+        case .pill: return height / 2
+        }
     }
 }
 

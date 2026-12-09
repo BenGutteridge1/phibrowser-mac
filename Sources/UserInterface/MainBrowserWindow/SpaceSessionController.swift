@@ -128,6 +128,11 @@ class SpaceSessionController: NSWindowController {
 
     var centeredOmniBoxHorizontalInset: CGFloat { 0 }
 
+    /// Fork: the theme the omnibox and find bar draw in when it isn't the
+    /// window's own; nil uses the window's.
+    @MainActor
+    var overlayThemeSource: ThemeStateProvider? { nil }
+
     /// Both backdrops draw above the floating sidebar they can open from and
     /// overlap (`WebContentContainerViewController.LayerZIndex.windowOverlay`).
     lazy var omnibackgroundView: EventBlockBgView = {

@@ -183,6 +183,8 @@ extension SpaceSessionController {
             // the overlay or asking its text field to become first responder.
             hostView.layoutSubtreeIfNeeded()
             omnibackgroundView.frame = hostView.bounds
+            // Set before mounting: views bind their theme as they enter the window.
+            omnibackgroundView.subtreeThemeSource = overlayThemeSource
             hostView.addSubview(omnibackgroundView)
             omnibackgroundView.snp.remakeConstraints { make in
                 make.edges.equalToSuperview()
@@ -215,7 +217,6 @@ extension SpaceSessionController {
             // address field still drops the box from that field, and the
             // split-pane picker stays centred.
             let docked = ForkSettings.omniboxDocked && browserState.pendingSplitPreview == nil
-                && !browserState.isKioskWindow
             omniBoxContainerViewController?.showOmniBox(fromAddressBar: fromAddressBar, addressView: addressView,
                                                         docked: docked)
         } else if omniBoxContainerViewController?.omniBoxController?.openningFromCurrenTab == false,

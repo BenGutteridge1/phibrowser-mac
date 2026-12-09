@@ -177,6 +177,34 @@ enum KioskWindowPresentationGeometry {
 final class KioskBrowserWindowController: SpaceSessionController {
     override var centeredOmniBoxHorizontalInset: CGFloat { 20 }
 
+    /// Fork: the omnibox and find bar take the theme of the Space the
+    /// toolbar's "Open in" action targets, as its tooltips do, while the
+    /// window keeps its fixed palette. Refreshed on each opening.
+    @MainActor
+    override var overlayThemeSource: ThemeStateProvider? {
+        guard let state = browserState as? KioskBrowserState,
+              let theme = KioskSpaceMenuTargetResolver.primarySpaceTheme(
+                for: state, preferredSpaceId: state.preferredSpaceId, in: .shared
+              ) else { return nil }
+        targetSpaceThemeContext.setTheme(theme)
+        return targetSpaceThemeContext
+    }
+
+    private lazy var targetSpaceThemeContext: BrowserThemeContext = {
+        let context = BrowserThemeContext(
+            configuration: BrowserThemeConfigurationResolver.resolve(isIncognito: browserState.isIncognito)
+        )
+        // Follows the target Space, not the global theme.
+        context.mirrorsSharedTheme = false
+        context.spaceThemeResolver = { [weak self] in
+            guard let state = self?.browserState as? KioskBrowserState else { return nil }
+            return KioskSpaceMenuTargetResolver.primarySpaceTheme(
+                for: state, preferredSpaceId: state.preferredSpaceId, in: .shared
+            )
+        }
+        return context
+    }()
+
     private static let toolbarIdentifier = NSToolbar.Identifier("KioskBrowserToolbar")
     static let defaultContentSize = NSSize(width: 560, height: 650)
     private static let profileReplacementTimeout: TimeInterval = 1.5

@@ -817,7 +817,10 @@ final class OmniBoxContainerViewController: NSViewController {
         let areaMinX = SidebarPosition.isOnRight ? 0 : sidebarWidth
         let areaWidth = parentBounds.width - sidebarWidth
         let width = min(dockedBarWidth + accessory, max(areaWidth - dockedEdgeInset * 2, 200))
-        let edge = dockPosition.isTop ? dockedTopInset : dockedEdgeInset
+        // A Kiosk's toolbar runs across the top of its window.
+        let topInset = browserState?.isKioskWindow == true
+            ? KioskBrowserToolbar.preferredHeight + 10 : dockedTopInset
+        let edge = dockPosition.isTop ? topInset : dockedEdgeInset
         let height = min(contentHeight, maxOmniBoxHeight, parentBounds.height - edge)
         let proposedX: CGFloat
         switch dockPosition.alignment {

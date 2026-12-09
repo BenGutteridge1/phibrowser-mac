@@ -19,8 +19,9 @@ final class ForkFindBarController: NSObject, NSTextFieldDelegate {
     /// Handles Find, Find Next and Find Previous for `window`. Returns false
     /// to leave the command to Chromium.
     static func handle(_ command: CommandWrapper, in window: NSWindow) -> Bool {
-        guard let windowController = SpaceSessionControllersManager.shared.findControllerWith(window: window),
-              !(windowController is KioskBrowserWindowController) else { return false }
+        guard let windowController = SpaceSessionControllersManager.shared.findControllerWith(window: window) else {
+            return false
+        }
         let key = ObjectIdentifier(window)
         let existing = controllers[key]
         switch command {
@@ -77,17 +78,36 @@ final class ForkFindBarController: NSObject, NSTextFieldDelegate {
     }
 
     private var container: WebContentContainerViewController? {
-        windowController?.mainSplitViewController.webContentContainerViewController
+        guard !(windowController is KioskBrowserWindowController) else { return nil }
+        return windowController?.mainSplitViewController.webContentContainerViewController
+    }
+
+    private var kioskContent: KioskBrowserContentViewController? {
+        (windowController as? KioskBrowserWindowController)?.contentViewController as? KioskBrowserContentViewController
+    }
+
+    /// The view the bar and map sit in. A Kiosk's page area drops every view
+    /// but the page when the tab changes, so there they sit one level up.
+    private var hostView: NSView? { kioskContent?.view ?? container?.view }
+
+    private var currentPageView: NSView? { kioskContent?.pageAreaView ?? container?.currentPageView }
+
+    private func focusPage() {
+        if let kioskContent { kioskContent.focusPage() } else { container?.focusWebContent() }
     }
 
     // MARK: Showing
 
     private func show() {
-        guard let container, let window else { return }
+        guard let hostView, let window else { return }
         if !isShown {
             isShown = true
-            container.view.addSubview(map)
-            container.view.addSubview(bar)
+            // Set before mounting: views bind their theme as they enter the window.
+            let themeSource = windowController?.overlayThemeSource
+            bar.subtreeThemeSource = themeSource
+            map.subtreeThemeSource = themeSource
+            hostView.addSubview(map)
+            hostView.addSubview(bar)
             observeState()
             attach(to: windowController?.browserState.focusingTab)
             bar.alphaValue = 0
@@ -136,7 +156,7 @@ final class ForkFindBarController: NSObject, NSTextFieldDelegate {
         map.removeFromSuperview()
         map.update(marks: [], current: nil)
         bar.showResult(count: 0, current: 0, query: "")
-        if focusPage { container?.focusWebContent() }
+        if focusPage { self.focusPage() }
     }
 
     private func observeState() {
@@ -192,9 +212,9 @@ final class ForkFindBarController: NSObject, NSTextFieldDelegate {
     private func watchFrames() {
         frameObservers.forEach(NotificationCenter.default.removeObserver)
         frameObservers.removeAll()
-        guard let container else { return }
-        pageView = container.currentPageView
-        for view in [container.view, pageView].compactMap({ $0 }) {
+        guard let hostView else { return }
+        pageView = currentPageView
+        for view in [hostView, pageView].compactMap({ $0 }) {
             view.postsFrameChangedNotifications = true
             frameObservers.append(NotificationCenter.default.addObserver(
                 forName: NSView.frameDidChangeNotification, object: view, queue: .main
@@ -205,9 +225,8 @@ final class ForkFindBarController: NSObject, NSTextFieldDelegate {
     }
 
     private func layoutOverlays() {
-        guard isShown, let container else { return }
-        if pageView == nil || pageView !== container.currentPageView { watchFrames() }
-        let host = container.view
+        guard isShown, let host = hostView else { return }
+        if pageView == nil || pageView !== currentPageView { watchFrames() }
         let page: NSRect = {
             guard let pageView, pageView.window != nil else { return host.bounds }
             return host.convert(pageView.bounds, from: pageView)
@@ -596,11 +615,13 @@ final class ForkFindBarView: NSView {
     private var hasNoMatches = false
 
     static let height: CGFloat = 34
+    /// A rounded rectangle, not a capsule.
+    static let cornerRadius: CGFloat = 9
 
     init() {
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = Self.height / 2
+        layer?.cornerRadius = Self.cornerRadius
         layer?.cornerCurve = .continuous
         layer?.borderWidth = 0.5
         shadow = {

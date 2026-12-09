@@ -453,6 +453,7 @@ private struct BrowsingSectionView: View {
 
     @AppStorage(ForkSettings.Key.omniboxDocked) private var omniboxDocked = false
     @AppStorage(ForkSettings.Key.omniboxDockPosition) private var dockPosition = OmniboxDockPosition.bottomCenter.rawValue
+    @AppStorage(ForkSettings.Key.omniboxDockShape) private var dockShape = OmniboxDockShape.rounded.rawValue
 
     private var selectedBehavior: Binding<NewTabBehaviour> {
         Binding(
@@ -491,6 +492,17 @@ private struct BrowsingSectionView: View {
                         Picker("", selection: $dockPosition) {
                             ForEach(OmniboxDockPosition.allCases) { position in
                                 Text(position.title).tag(position.rawValue)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                    }
+                    Divider()
+                    GeneralRowView(title: "Search bar shape") {
+                        Picker("", selection: $dockShape) {
+                            ForEach(OmniboxDockShape.allCases) { shape in
+                                Text(shape.title).tag(shape.rawValue)
                             }
                         }
                         .labelsHidden()

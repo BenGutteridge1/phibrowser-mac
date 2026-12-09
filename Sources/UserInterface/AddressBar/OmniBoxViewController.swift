@@ -300,7 +300,11 @@ class OmniBoxViewController: NSViewController {
         historyButton.isHidden = !docked
         textField.placeholderFontSize = docked ? 13 : 16
         applyPlaceholder()
-        guard docked != isDocked || (docked && atTop != dockedAtTop) else { return }
+        guard docked != isDocked || (docked && atTop != dockedAtTop) else {
+            // The shape may have changed in Settings since the last opening.
+            if docked { styleSurfaces() }
+            return
+        }
         isDocked = docked
         dockedAtTop = docked && atTop
         suggestionView.isReversed = listRunsUpward
@@ -332,7 +336,7 @@ class OmniBoxViewController: NSViewController {
         if isDocked {
             plain(backgroundContainer)
             backgroundContainer.clipsToBounds = false
-            surface(inputeAreaContainer, radius: Self.dockedInputHeight / 2)
+            surface(inputeAreaContainer, radius: ForkSettings.omniboxDockShape.cornerRadius(forHeight: Self.dockedInputHeight))
             surface(suggestionView, radius: 14)
         } else {
             surface(backgroundContainer, radius: 14)
@@ -710,6 +714,7 @@ final class ForkOmniboxHistoryButton: NSView {
     override func layout() {
         super.layout()
         icon.frame = bounds
+        // A circle whatever the bar's shape.
         layer?.cornerRadius = bounds.height / 2
     }
 
