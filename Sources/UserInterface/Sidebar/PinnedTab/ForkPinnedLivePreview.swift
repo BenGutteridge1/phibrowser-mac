@@ -507,7 +507,10 @@ final class ForkPinnedLivePreview: NSObject {
         var frame = panel.frame
         frame.origin.y = max(frame.maxY - size.height, visible.minY + Self.gap)
         frame.size = size
-        panel.setFrame(frame, display: true, animate: true)
+        // Not animated: an animated frame change runs AppKit's resize loop
+        // inside SwiftUI's layout pass, which aborted in AttributeGraph when
+        // a message opened (crash report 2026-12-11).
+        panel.setFrame(frame, display: true, animate: false)
         panel.invalidateShadow()
     }
 
