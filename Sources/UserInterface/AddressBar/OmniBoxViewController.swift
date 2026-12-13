@@ -300,6 +300,7 @@ class OmniBoxViewController: NSViewController {
         historyButton.isHidden = !docked
         textField.placeholderFontSize = docked ? 13 : 16
         applyPlaceholder()
+        sizeSearchEngineBadge(docked: docked)
         guard docked != isDocked || (docked && atTop != dockedAtTop) else {
             // The shape may have changed in Settings since the last opening.
             if docked { styleSurfaces() }
@@ -314,6 +315,23 @@ class OmniBoxViewController: NSViewController {
         layoutForDocking()
         updateSuggestionViewHeight(for: viewModel.state.suggestions.count)
         view.needsLayout = true
+    }
+
+    /// The site-search badge scales with the bar it sits in: the docked bar
+    /// is shorter and its text smaller than the centred box's, and the badge
+    /// takes the bar's shape (rounded or pill).
+    private func sizeSearchEngineBadge(docked: Bool) {
+        let height: CGFloat = docked ? 20 : 24
+        searchEngineLabel.font = .systemFont(ofSize: docked ? 12 : 13, weight: .semibold)
+        searchEngineBadge.layer?.cornerRadius = docked && ForkSettings.omniboxDockShape == .rounded ? 6 : height / 2
+        searchEngineBadge.layer?.cornerCurve = .continuous
+        searchEngineBadge.layer?.shadowRadius = docked ? 4 : 7
+        searchEngineBadge.snp.updateConstraints { make in
+            make.height.equalTo(height)
+        }
+        searchEngineLabel.snp.updateConstraints { make in
+            make.leading.trailing.equalToSuperview().inset(docked ? 8 : 10)
+        }
     }
 
     /// Centred, one box holds input and results. Docked, the box is only a
