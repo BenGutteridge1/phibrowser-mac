@@ -5776,10 +5776,15 @@ final class SpaceManager: ObservableObject {
             return
         }
         // Fork: picture-in-picture's back-to-tab pressed from another app
-        // brings Phi+ forward on the tab (`ForkPictureInPictureReturn`
-        // returns to the other app only when the window is closed instead).
+        // brings Phi+ forward on the tab; its minimise puts the video back in
+        // the tab and leaves you in the other app (`ForkPictureInPictureReturn`).
+        var activate = activate
         if activate, MainActor.assumeIsolated({ ForkPictureInPictureReturn.isBackToTabFromAnotherApp }) {
-            MainActor.assumeIsolated { ForkPictureInPictureReturn.noteBackToTab() }
+            if MainActor.assumeIsolated({ ForkPictureInPictureReturn.minimiseFromAnotherApp() }) {
+                activate = false
+            } else {
+                MainActor.assumeIsolated { ForkPictureInPictureReturn.noteBackToTab() }
+            }
         }
         slot.presentRequestedSession(controller, activate: activate)
     }

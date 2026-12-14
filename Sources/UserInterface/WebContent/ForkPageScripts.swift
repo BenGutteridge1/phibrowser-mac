@@ -333,6 +333,7 @@ enum ForkPageScripts {
         var parts = [shadowRegistry]
         if ForkSettings.autoplayControlEnabled { parts.append(ForkAutoplay.script(pausing: pausing)) }
         if ForkSettings.videoPiPButtonEnabled { parts.append(ForkVideoPiPButton.script) }
+        parts.append(ForkVideoPiPButton.muteSyncScript)
         return parts.joined(separator: "\n")
     }
 

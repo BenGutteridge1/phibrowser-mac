@@ -97,6 +97,9 @@ final class SidebarMediaController: ObservableObject {
         didSet {
             let playing = Set(candidates.filter { Self.isWatchedVideo($0.value.playback) }.keys)
             if playing != videoSources { videoSources = playing }
+            let livePictureInPicture = candidates.values.first { $0.playback.isPictureInPicture && $0.playback.isLive }
+            ForkPictureInPictureLiveBadge.setLive(
+                livePictureInPicture.map { sessions[$0.sessionID]?.state }, from: ObjectIdentifier(self))
         }
     }
 

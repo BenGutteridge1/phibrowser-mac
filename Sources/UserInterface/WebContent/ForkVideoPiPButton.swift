@@ -186,4 +186,27 @@ enum ForkVideoPiPButton {
       });
     })();
     """
+
+    /// Muting or unmuting in the picture-in-picture window changes only the
+    /// video element. YouTube's player keeps its own mute state and puts it
+    /// back on the element every so often, so a video muted from the window
+    /// came back on a minute later. While a video is in picture in picture,
+    /// its player is told of each change the window makes.
+    static let muteSyncScript = """
+    (() => {
+      const KEY = Symbol.for('phiPlus.pipMuteSync');
+      if (window[KEY] || !/^https?:$/.test(location.protocol)) return;
+      window[KEY] = true;
+      document.addEventListener('volumechange', (event) => {
+        const video = event.target;
+        if (!(video instanceof HTMLVideoElement) || document.pictureInPictureElement !== video) return;
+        const player = video.closest('.html5-video-player');
+        if (!player || typeof player.isMuted !== 'function') return;
+        try {
+          if (video.muted && !player.isMuted()) player.mute();
+          else if (!video.muted && player.isMuted()) player.unMute();
+        } catch (_) {}
+      }, true);
+    })();
+    """
 }
