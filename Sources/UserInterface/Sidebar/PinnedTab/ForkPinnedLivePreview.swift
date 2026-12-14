@@ -143,9 +143,13 @@ final class ForkPinnedLivePreview: NSObject {
         /// Thunderbird and TickTick cards), so this view keeps it visible.
         var managesCursor: () -> Bool = { false }
         private var area: NSTrackingArea?
+        /// One area for the view's life: `.inVisibleRect` follows the view's
+        /// size by itself. Replacing it on every update (which scrolling the
+        /// list triggers) could send an exit with no entry while the pointer
+        /// stood still over the card, and the card hid mid-scroll.
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
-            if let area { removeTrackingArea(area) }
+            guard area == nil else { return }
             let new = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
                                      owner: self, userInfo: nil)
             addTrackingArea(new)
@@ -251,11 +255,14 @@ final class ForkPinnedLivePreview: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.hideDelay, execute: work)
     }
 
-    /// Whether the card is in use beyond the pointer: one of its menus is
-    /// open (`menuTracking`), it has a popover up (the date picker), or text
-    /// is being typed into it.
+    /// Whether the card is still in use when it was due to hide: the pointer
+    /// is over it, one of its menus is open (`menuTracking`), it has a
+    /// popover up (the date picker), or text is being typed into it.
     private var isInUse: Bool {
         guard let panel, panel.isVisible else { return false }
+        // The pointer is still over the card, whatever the tracking events
+        // said (a fast scroll can deliver a stray exit).
+        if panel.frame.contains(NSEvent.mouseLocation) { return true }
         if menuTracking, panel.frame.insetBy(dx: -400, dy: -400).contains(NSEvent.mouseLocation) { return true }
         if panel.childWindows?.contains(where: \.isVisible) == true { return true }
         return panel.isKeyWindow && panel.firstResponder is NSTextView
@@ -507,11 +514,15 @@ final class ForkPinnedLivePreview: NSObject {
         var frame = panel.frame
         frame.origin.y = max(frame.maxY - size.height, visible.minY + Self.gap)
         frame.size = size
-        // Not animated: an animated frame change runs AppKit's resize loop
-        // inside SwiftUI's layout pass, which aborted in AttributeGraph when
-        // a message opened (crash report 2026-12-11).
-        panel.setFrame(frame, display: true, animate: false)
-        panel.invalidateShadow()
+        // Through the animator, which steps the frame from the run loop
+        // rather than in a blocking resize loop. The crash this once caused
+        // (2026-12-11) was the inbox list torn down mid live-resize; the card
+        // now keeps the list mounted while a message is open.
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.2
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().setFrame(frame, display: true)
+        }, completionHandler: { panel.invalidateShadow() })
     }
 
     /// Mounts the page's view the way the placeholder shell does: add first,

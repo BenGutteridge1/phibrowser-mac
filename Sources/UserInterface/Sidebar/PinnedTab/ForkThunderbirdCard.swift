@@ -21,25 +21,32 @@ struct ForkThunderbirdCardView: View {
     @AppStorage(ForkSettings.Key.mailCardActionsApp) private var actionsApp: MailCardActionsApp = .thunderbird
 
     var body: some View {
+        let isReading = mail.openedMessage != nil
         ZStack {
+            // The inbox stays mounted while a message is open, slid out of
+            // sight: removing its list while the card resizes for reading
+            // tore the table down mid live-resize and aborted SwiftUI (crash
+            // report 2026-12-11).
+            VStack(spacing: 0) {
+                header
+                Divider()
+                if mail.addonNeedsUpdate || (actionsApp == .appleMail && mail.addonUpdateAvailable) {
+                    updateBar
+                    Divider()
+                } else if mail.status == .connecting {
+                    reconnectingBar
+                    Divider()
+                }
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .visualEffect { view, proxy in view.offset(x: isReading ? -proxy.size.width : 0) }
+            .allowsHitTesting(!isReading)
+            .accessibilityHidden(isReading)
             if let opened = mail.openedMessage {
                 ForkMailReaderView(message: opened, mail: mail, openLink: openLink)
+                    .background(Color(nsColor: .windowBackgroundColor))
                     .transition(.move(edge: .trailing))
-            } else {
-                VStack(spacing: 0) {
-                    header
-                    Divider()
-                    if mail.addonNeedsUpdate || (actionsApp == .appleMail && mail.addonUpdateAvailable) {
-                        updateBar
-                        Divider()
-                    } else if mail.status == .connecting {
-                        reconnectingBar
-                        Divider()
-                    }
-                    content
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .transition(.move(edge: .leading))
             }
         }
         .animation(.easeOut(duration: 0.2), value: mail.openedMessage?.id)
@@ -279,13 +286,15 @@ private struct ForkMailRow: View {
                      : message.subject)
                     .font(.system(size: 12))
                     .lineLimit(1)
-                if !message.preview.isEmpty {
-                    Text(message.preview)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                // Always two lines tall, as in Apple Mail, so every row has
+                // one height. A row that grew when its preview arrived (the
+                // add-on sends previews in a second snapshot) left the
+                // list's row heights stale, and rows overlapped after new
+                // mail slid in.
+                Text(message.preview)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2, reservesSpace: true)
             }
         }
         .padding(.leading, 8)

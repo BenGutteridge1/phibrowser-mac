@@ -305,7 +305,9 @@ final class ForkThunderbirdMail: ObservableObject {
             }.filter { archivedAt[$0.id] == nil }
             // Rows that arrive or leave (new mail, changes in Thunderbird)
             // slide in and out like an archived one, rather than jumping.
-            if hasSnapshot, incoming != messages {
+            // A change inside rows (a preview arriving, read state) isn't
+            // animated: the list only animates moving rows.
+            if hasSnapshot, incoming.map(\.id) != messages.map(\.id) {
                 withAnimation(Self.listAnimation) { messages = incoming }
             } else {
                 messages = incoming
