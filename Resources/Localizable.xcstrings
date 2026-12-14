@@ -135912,6 +135912,18 @@
         }
       }
     },
+    "tabManager.row.moveOutOfFolder" : {
+      "comment" : "Floating Tabs folder popup - tooltip and accessibility label of the button on a bookmark's row that takes it out of the folder as an ordinary tab",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Move out of folder"
+          }
+        }
+      }
+    },
     "tabManager.search.icon" : {
       "comment" : "Floating Tabs panel - accessibility description of the tab search icon",
       "extractionState" : "extracted_with_value",

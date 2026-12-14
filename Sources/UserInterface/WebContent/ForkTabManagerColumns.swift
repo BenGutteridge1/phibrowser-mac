@@ -610,7 +610,8 @@ final class ForkTabManagerTableView: NSTableView {
 // MARK: - Row
 
 /// A tab, bookmark or folder: its icon and title, the window's active tab
-/// lit as in the sidebar, and a close button on a tab under the pointer.
+/// lit as in the sidebar, and under the pointer a close button on a tab or a
+/// move-out button on a folder's bookmark.
 final class ForkTabManagerRowView: NSTableCellView {
     private let icon = NSImageView()
     /// The sidebar's folder icon, opening and shutting with the folder.
@@ -627,6 +628,9 @@ final class ForkTabManagerRowView: NSTableCellView {
     private let chevron = NSImageView()
     private let title = NSTextField(labelWithString: "")
     private let closeButton = NSButton()
+    /// Takes a folder's bookmark out of its folder, as dragging it onto the
+    /// tabs does.
+    private let moveOutButton = NSButton()
     private let background = NSView()
     private var trackingArea: NSTrackingArea?
     private var isHovered = false { didSet { updateBackground() } }
@@ -668,13 +672,24 @@ final class ForkTabManagerRowView: NSTableCellView {
         closeButton.target = self
         closeButton.action = #selector(closeClicked)
         closeButton.isHidden = true
+        let moveOutLabel = NSLocalizedString("tabManager.row.moveOutOfFolder", value: "Move out of folder",
+            comment: "Floating Tabs folder popup - tooltip and accessibility label of the button on a bookmark's row that takes it out of the folder as an ordinary tab")
+        moveOutButton.isBordered = false
+        moveOutButton.bezelStyle = .regularSquare
+        moveOutButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: moveOutLabel)?
+            .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
+        moveOutButton.toolTip = moveOutLabel
+        moveOutButton.contentTintColor = .secondaryLabelColor
+        moveOutButton.target = self
+        moveOutButton.action = #selector(moveOutClicked)
+        moveOutButton.isHidden = true
         folderIcon.isHidden = true
         asleepRing.fillColor = nil
         asleepRing.lineWidth = 1
         asleepRing.lineDashPattern = [3, 3]
         asleepRing.lineCap = .round
         asleepRing.isHidden = true
-        for view in [background, chevron, icon, folderIcon, title, closeButton, numberLabel] { addSubview(view) }
+        for view in [background, chevron, icon, folderIcon, title, closeButton, moveOutButton, numberLabel] { addSubview(view) }
         layer?.addSublayer(asleepRing)
         numbersObserver = NotificationCenter.default.publisher(for: ForkTabNumbers.changedNotification)
             .sink { [weak self] _ in self?.updateNumber() }
@@ -810,8 +825,9 @@ final class ForkTabManagerRowView: NSTableCellView {
         if !numberLabel.isHidden { numberLabel.show(Int(numberLabel.stringValue), centeredOn: iconSlot) }
         folderIcon.frame = NSRect(x: x - 1, y: mid - 9, width: 18, height: 18)
         x += 24
-        let closeWidth: CGFloat = closeButton.isHidden ? 0 : 22
+        let closeWidth: CGFloat = closeButton.isHidden && moveOutButton.isHidden ? 0 : 22
         closeButton.frame = NSRect(x: bounds.width - 24, y: mid - 9, width: 18, height: 18)
+        moveOutButton.frame = closeButton.frame
         title.frame = NSRect(x: x, y: mid - 8, width: max(0, bounds.width - x - 6 - closeWidth), height: 16)
     }
 
@@ -840,6 +856,11 @@ final class ForkTabManagerRowView: NSTableCellView {
             closeButton.isHidden = !isHovered
         } else {
             closeButton.isHidden = true
+        }
+        if case .bookmark = item {
+            moveOutButton.isHidden = !isHovered
+        } else {
+            moveOutButton.isHidden = true
         }
         // The sidebar's own row fills, border and shadow.
         let color: NSColor
@@ -879,5 +900,12 @@ final class ForkTabManagerRowView: NSTableCellView {
     @objc private func closeClicked() {
         guard case .tab(let tab) = item else { return }
         state?.closeTab(tab.guid)
+    }
+
+    /// Out of its folder: an ordinary tab again, leading the tabs, where the
+    /// folder's own tabs end. The same move as dragging it onto the tabs.
+    @objc private func moveOutClicked() {
+        guard case .bookmark(let bookmark, _) = item, let state else { return }
+        state.moveBookmarkOut(bookmark, toNormalTabs: 0)
     }
 }
