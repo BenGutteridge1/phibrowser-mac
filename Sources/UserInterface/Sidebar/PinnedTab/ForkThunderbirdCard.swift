@@ -286,20 +286,21 @@ private struct ForkMailRow: View {
                      : message.subject)
                     .font(.system(size: 12))
                     .lineLimit(1)
-                // Always two lines tall, as in Apple Mail, so every row has
-                // one height. A row that grew when its preview arrived (the
-                // add-on sends previews in a second snapshot) left the
-                // list's row heights stale, and rows overlapped after new
-                // mail slid in.
                 Text(message.preview)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-                    .lineLimit(2, reservesSpace: true)
+                    .lineLimit(2)
             }
         }
         .padding(.leading, 8)
         .padding(.trailing, 14)
         .padding(.vertical, 8)
+        // One fixed height for every row, as in Apple Mail. The list sizes
+        // its rows by measuring them without a width, where a long preview
+        // fits on one line; drawn at the card's width it wrapped to two and
+        // ran under the next row.
+        .frame(maxWidth: .infinity, minHeight: Self.rowHeight, maxHeight: Self.rowHeight, alignment: .top)
+        .clipped()
         .background(isHovering ? Color.primary.opacity(0.06) : Color.clear)
         .overlay(alignment: .bottom) { Divider().padding(.leading, 26) }
         .contentShape(Rectangle())
@@ -337,6 +338,15 @@ private struct ForkMailRow: View {
             : NSLocalizedString("pinnedPreview.mail.open", value: "Open in Thunderbird",
                 comment: "Thunderbird mail card - context menu item that opens the message in Thunderbird")
     }
+
+    /// Sender, subject and two lines of preview, with the row's padding.
+    static let rowHeight: CGFloat = {
+        let layout = NSLayoutManager()
+        let sender = layout.defaultLineHeight(for: .systemFont(ofSize: 13, weight: .semibold))
+        let line = layout.defaultLineHeight(for: .systemFont(ofSize: 12))
+        // Line spacing 1 twice, vertical padding 8 twice, 2 to spare.
+        return ceil(sender + line * 3 + 2 + 16 + 2)
+    }()
 
     static var archiveTitle: String {
         NSLocalizedString("pinnedPreview.mail.archive", value: "Archive",
