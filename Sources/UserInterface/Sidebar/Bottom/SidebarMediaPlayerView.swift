@@ -334,6 +334,37 @@ struct SidebarMediaPlayerView: View {
     static let panelStackPeek: CGFloat = 6
     static let panelStackRaise: CGFloat = 4
 
+    /// Fork: the card stacked behind the player while other media plays.
+    /// Solid, so nothing behind it shows through: the theme's card surface,
+    /// dimmed, with an edge and the front card's soft shadow falling on it,
+    /// so it reads as a card under the player. Only what shows past the
+    /// front card is drawn, so a translucent front card never tints over it.
+    /// `front` is where the front card sits in this card's frame, and
+    /// `frontOutset` how much wider it is on each side.
+    private func stackedBackCard(cornerRadius: CGFloat, front: CGSize,
+                                 frontOutset: CGFloat = 0) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius)
+        let isDark = appearance.isDark
+        return ZStack {
+            shape.fill(panelCardFill)
+            shape.fill(Color.black.opacity(isDark ? 0.3 : 0.12))
+            shape.fill(Color.black)
+                .padding(.horizontal, -frontOutset)
+                .offset(front)
+                .shadow(color: .black.opacity(isDark ? 0.55 : 0.25), radius: 2.5)
+        }
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(secondary.opacity(isDark ? 0.3 : 0.4)))
+        .mask {
+            Rectangle()
+                .overlay(shape
+                    .padding(.horizontal, -frontOutset)
+                    .offset(front)
+                    .blendMode(.destinationOut))
+                .compositingGroup()
+        }
+    }
+
     /// The Comfortable top bar's player: the compact transport row alone, at
     /// the bar's size. It never expands. Other media playing stacks a card
     /// behind it that peeks out at its trailing edge (the sidebar's peeks
@@ -374,20 +405,11 @@ struct SidebarMediaPlayerView: View {
                 .background {
                     if controller.backgroundSourceCount > 1 {
                         // A player the same size, behind and pulled up and to
-                        // the right: only what shows past the front card is
-                        // drawn, so the front card's translucent material
-                        // doesn't double up over it.
-                        RoundedRectangle(cornerRadius: 8).fill(.regularMaterial)
-                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(secondary.opacity(0.3)))
-                            .mask {
-                                Rectangle()
-                                    .overlay(RoundedRectangle(cornerRadius: 8)
-                                        .offset(x: -Self.topBarStackPeek, y: Self.topBarStackRaise)
-                                        .blendMode(.destinationOut))
-                                    .compositingGroup()
-                            }
+                        // the right.
+                        stackedBackCard(cornerRadius: 8,
+                                        front: CGSize(width: -Self.topBarStackPeek,
+                                                      height: Self.topBarStackRaise))
                             .offset(x: Self.topBarStackPeek, y: -Self.topBarStackRaise)
-                            .opacity(0.65)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                             .accessibilityIdentifier("sidebarMedia.stack")
@@ -466,10 +488,10 @@ struct SidebarMediaPlayerView: View {
                 .frame(maxHeight: .infinity)
                 .background {
                     if controller.backgroundSourceCount > 1, surface.kind != .panel {
-                        RoundedRectangle(cornerRadius: 9).fill(.regularMaterial)
-                            .overlay(RoundedRectangle(cornerRadius: 9).stroke(secondary.opacity(0.3)))
+                        // A card a little narrower, peeking out above.
+                        stackedBackCard(cornerRadius: 9, front: CGSize(width: 0, height: 4),
+                                        frontOutset: 4)
                             .padding(.horizontal, 4).offset(y: -4)
-                            .opacity(0.65)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                         .accessibilityIdentifier("sidebarMedia.stack")
@@ -490,17 +512,10 @@ struct SidebarMediaPlayerView: View {
                 // bar's way, a card pulled up and to the right, expanded or not.
                 .background {
                     if surface.kind == .panel, controller.backgroundSourceCount > 1 {
-                        RoundedRectangle(cornerRadius: 9).fill(panelCardFill)
-                            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(secondary.opacity(0.3)))
-                            .mask {
-                                Rectangle()
-                                    .overlay(RoundedRectangle(cornerRadius: 9)
-                                        .offset(x: -Self.panelStackPeek, y: Self.panelStackRaise)
-                                        .blendMode(.destinationOut))
-                                    .compositingGroup()
-                            }
+                        stackedBackCard(cornerRadius: 9,
+                                        front: CGSize(width: -Self.panelStackPeek,
+                                                      height: Self.panelStackRaise))
                             .offset(x: Self.panelStackPeek, y: -Self.panelStackRaise)
-                            .opacity(0.65)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                             .accessibilityIdentifier("sidebarMedia.stack")
