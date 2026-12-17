@@ -334,27 +334,29 @@ struct SidebarMediaPlayerView: View {
     static let panelStackPeek: CGFloat = 6
     static let panelStackRaise: CGFloat = 4
 
-    /// Fork: the card stacked behind the player while other media plays.
-    /// Solid, so nothing behind it shows through: the theme's card surface,
-    /// dimmed, with an edge and the front card's soft shadow falling on it,
-    /// so it reads as a card under the player. Only what shows past the
-    /// front card is drawn, so a translucent front card never tints over it.
+    /// Fork: the card stacked behind the player while other media plays:
+    /// another player card, at full strength rather than faded, so it looks
+    /// like the same kind of card sitting behind. It takes the front card's
+    /// own surface and border, a shade dimmer, with the front card's soft
+    /// shadow falling on it. Only what shows past the front card is drawn,
+    /// so a translucent front card never doubles up over it.
     /// `front` is where the front card sits in this card's frame, and
     /// `frontOutset` how much wider it is on each side.
     private func stackedBackCard(cornerRadius: CGFloat, front: CGSize,
                                  frontOutset: CGFloat = 0) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
         let isDark = appearance.isDark
+        let fill = surface.kind == .panel ? panelCardFill : AnyShapeStyle(.regularMaterial)
         return ZStack {
-            shape.fill(panelCardFill)
-            shape.fill(Color.black.opacity(isDark ? 0.3 : 0.12))
+            shape.fill(fill)
+            shape.fill(Color.black.opacity(isDark ? 0.08 : 0.04))
             shape.fill(Color.black)
                 .padding(.horizontal, -frontOutset)
                 .offset(front)
-                .shadow(color: .black.opacity(isDark ? 0.55 : 0.25), radius: 2.5)
+                .shadow(color: .black.opacity(isDark ? 0.35 : 0.15), radius: 2)
         }
         .clipShape(shape)
-        .overlay(shape.strokeBorder(secondary.opacity(isDark ? 0.3 : 0.4)))
+        .overlay(shape.strokeBorder(ThemedColor.border.swiftUIColor(theme: theme, appearance: appearance)))
         .mask {
             Rectangle()
                 .overlay(shape
