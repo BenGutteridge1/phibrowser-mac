@@ -1081,9 +1081,11 @@ final class ForkTabCardItem: NSCollectionViewItem {
         }
     }
 
+    /// Asks Chromium to close the tab, as the sidebar's X does.
+    /// `BrowserState.closeTab` only records a close Chromium already made,
+    /// so calling it left the page playing and the window on a black screen.
     @objc private func closeClicked() {
-        guard let tab else { return }
-        state?.closeTab(tab.guid)
+        tab?.close()
     }
 
     override func prepareForReuse() {

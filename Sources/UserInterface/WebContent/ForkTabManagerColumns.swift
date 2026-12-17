@@ -898,8 +898,10 @@ final class ForkTabManagerRowView: NSTableCellView {
     }
 
     @objc private func closeClicked() {
+        // As the sidebar's X: ask Chromium to close it (`BrowserState.closeTab`
+        // only records a close Chromium already made).
         guard case .tab(let tab) = item else { return }
-        state?.closeTab(tab.guid)
+        tab.close()
     }
 
     /// Out of its folder: an ordinary tab again, leading the tabs, where the
