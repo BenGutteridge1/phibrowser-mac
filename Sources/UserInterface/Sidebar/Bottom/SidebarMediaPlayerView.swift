@@ -617,6 +617,17 @@ struct SidebarMediaPlayerView: View {
             }
     }
 
+    /// Fork: a double click on the card's body, off its buttons, dismisses
+    /// the player as its chevron does. The buttons take their own clicks
+    /// first, so double-clicking one never dismisses.
+    private func dismissOnDoubleClick(_ item: SidebarMediaController.Item) -> some Gesture {
+        TapGesture(count: 2).onEnded {
+            guard controller.matchesCurrentSource(item) else { return }
+            SidebarMediaAnalytics.capture("dismiss")
+            controller.dismissCurrent(for: item, from: surface)
+        }
+    }
+
     /// The source tab's title for the icon's tooltip. A tab left paused in
     /// the background can be unloaded and lose its live title while the
     /// player still shows it; the media's own title stands in then.
@@ -709,6 +720,7 @@ struct SidebarMediaPlayerView: View {
         .padding(.horizontal, isTopBar ? 3 : 8)
         .frame(height: isTopBar ? TopBarController.miniPlayerHeight : 32)
         .contentShape(Rectangle())
+        .gesture(dismissOnDoubleClick(item))
         .simultaneousGesture(cardDragGesture(item))
     }
 
@@ -796,6 +808,7 @@ struct SidebarMediaPlayerView: View {
                 }
             }
             .contentShape(Rectangle())
+            .gesture(dismissOnDoubleClick(item))
             .simultaneousGesture(cardDragGesture(item))
 
             if item.playback.isLive {

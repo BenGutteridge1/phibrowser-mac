@@ -637,8 +637,12 @@ final class SidebarMediaController: ObservableObject {
         if playback.isPictureInPicture, item.map(SourceIdentity.init) == identity {
             pipRetainedSources[key] = identity
         }
+        // Fork: a dismissal lasts until the player would appear afresh: a new
+        // page or media in the tab, or the same media playing again after a
+        // pause.
+        let resumed = playback.isPlaying && candidates[key]?.playback.isPlaying == false
         candidates[key] = candidate
-        if let dismissed = dismissedSources[key], dismissed != SourceIdentity(candidate) {
+        if let dismissed = dismissedSources[key], dismissed != SourceIdentity(candidate) || resumed {
             dismissedSources.removeValue(forKey: key)
         }
     }
