@@ -773,6 +773,16 @@ final class ForkTabCardItem: NSCollectionViewItem {
     private let preview = NSImageView()
     private let previewPlate = NSView()
     private let previewIcon = NSImageView()
+    /// The page's own picture, filling the preview (`ForkTabCardImage`).
+    private let contentImage = NSView()
+    /// The site's line icon, faint behind a tile's favicon.
+    private let tileIcon = NSImageView()
+    private let playMark = NSImageView()
+    private var tileColor: NSColor?
+    private var showsTile = false
+    /// Drops answers for a link the tab has since left.
+    private var pictureGeneration = 0
+    private var pictureRetry: DispatchWorkItem?
     private let icon = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let closeButton = NSButton()
@@ -820,8 +830,25 @@ final class ForkTabCardItem: NSCollectionViewItem {
         preview.imageScaling = .scaleProportionallyUpOrDown
         preview.imageAlignment = .alignTop
         previewIcon.imageScaling = .scaleProportionallyUpOrDown
+        contentImage.wantsLayer = true
+        contentImage.layer?.contentsGravity = .resizeAspectFill
+        contentImage.layer?.masksToBounds = true
+        contentImage.isHidden = true
+        tileIcon.imageScaling = .scaleProportionallyUpOrDown
+        tileIcon.alphaValue = 0.13
+        tileIcon.isHidden = true
+        playMark.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 8, weight: .bold))
+        playMark.contentTintColor = .white
+        playMark.wantsLayer = true
+        playMark.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.55).cgColor
+        playMark.layer?.cornerRadius = 9
+        playMark.isHidden = true
+        previewPlate.addSubview(tileIcon)
         previewPlate.addSubview(previewIcon)
         previewPlate.addSubview(preview)
+        previewPlate.addSubview(contentImage)
+        previewPlate.addSubview(playMark)
         icon.imageScaling = .scaleProportionallyUpOrDown
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.cell?.usesSingleLineMode = true
@@ -898,8 +925,15 @@ final class ForkTabCardItem: NSCollectionViewItem {
                 .sink { [weak self, weak tab] _ in
                     guard let tab else { return }
                     Self.previews.removeObject(forKey: NSNumber(value: tab.guid))
-                    self?.loadPreview()
+                    ForkTabCardImage.forgetMiss(for: tab.url)
+                    self?.loadPreview(pageReady: true)
                 }
+                .store(in: &cancellables)
+            // A new link, loaded or changed in place (another YouTube video):
+            // the card's picture follows it at once.
+            tab.$url.removeDuplicates { ForkTabCardImage.key(for: $0) == ForkTabCardImage.key(for: $1) }.dropFirst()
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.linkChanged() }
                 .store(in: &cancellables)
         }
         loadPreview()
@@ -908,8 +942,114 @@ final class ForkTabCardItem: NSCollectionViewItem {
         card.needsLayout = true
     }
 
-    private func loadPreview() {
+    /// The card's picture, as Settings › Floating Tabs › Card picture asks:
+    /// the page's own picture, falling back as `ForkTabCardImage` says; a
+    /// screenshot (Chromium's thumbnail); or the tile alone.
+    private func loadPreview(pageReady: Bool? = nil) {
         guard let tab, style == .cards else { return }
+        pictureRetry?.cancel()
+        switch ForkTabCardImage.picture {
+        case .screenshot:
+            showContent(nil, animated: false)
+            showScreenshot()
+        case .icon:
+            showContent(nil, animated: false)
+            showTile(themeColor: nil)
+        case .pageImage:
+            if let image = ForkTabCardImage.cached(for: tab.url) {
+                showContent(image, animated: false)
+                return
+            }
+            // Re-renders come often: a page already looked at isn't read
+            // again until it loads anew (which forgets the miss).
+            let miss = ForkTabCardImage.knownMiss(for: tab.url)
+            if miss.miss {
+                fallBack(themeColor: miss.themeColor)
+                return
+            }
+            let ready = pageReady ?? (tab.webContentWrapper != nil && !tab.isLoading)
+            if contentImage.isHidden { fallBack(themeColor: nil) }
+            resolvePicture(readPage: ready, retryAfter: ready ? 4 : nil)
+        }
+    }
+
+    /// The tab went to another link: the old picture dims until the new one
+    /// is found. A link rule answers at once; the page is read once it has
+    /// had a moment to update its tags.
+    private func linkChanged() {
+        guard let tab, style == .cards, ForkTabCardImage.picture == .pageImage else {
+            loadPreview()
+            return
+        }
+        pictureRetry?.cancel()
+        if let image = ForkTabCardImage.cached(for: tab.url) {
+            showContent(image, animated: true)
+            return
+        }
+        contentImage.alphaValue = contentImage.isHidden ? 1 : 0.55
+        resolvePicture(readPage: false, retryAfter: 1.5)
+    }
+
+    private func resolvePicture(readPage: Bool, retryAfter: TimeInterval?) {
+        guard let tab else { return }
+        pictureGeneration += 1
+        let generation = pictureGeneration
+        let link = ForkTabCardImage.key(for: tab.url)
+        ForkTabCardImage.resolve(tab, readPage: readPage, offTheRecord: state?.isIncognito ?? true) { [weak self] result in
+            guard let self, generation == self.pictureGeneration, let tab = self.tab,
+                  ForkTabCardImage.key(for: tab.url) == link else { return }
+            switch result {
+            case .image(let image):
+                self.showContent(image, animated: true)
+            case .none(let colour):
+                guard let delay = retryAfter else {
+                    self.contentImage.alphaValue = 1
+                    if !self.contentImage.isHidden, readPage { self.showContent(nil, animated: true) }
+                    if self.contentImage.isHidden { self.fallBack(themeColor: colour) }
+                    return
+                }
+                // Not yet: once more after the page has settled.
+                let retry = DispatchWorkItem { [weak self] in
+                    guard let self, generation == self.pictureGeneration else { return }
+                    let loaded = self.tab.map { $0.webContentWrapper != nil && !$0.isLoading } ?? false
+                    if loaded { ForkTabCardImage.forgetMiss(for: self.tab?.url) }
+                    self.resolvePicture(readPage: loaded, retryAfter: readPage ? nil : 4)
+                }
+                self.pictureRetry = retry
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: retry)
+            }
+        }
+    }
+
+    /// No picture of the page's own: a screenshot for a web app or a
+    /// document, a tile for a site whose page is mostly its own frame.
+    private func fallBack(themeColor: NSColor?) {
+        if ForkTabCardImage.prefersTile(tab?.url) || !showScreenshot() { showTile(themeColor: themeColor) }
+    }
+
+    private func showContent(_ image: NSImage?, animated: Bool) {
+        contentImage.alphaValue = 1
+        if animated, let layer = contentImage.layer {
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 0.25
+            layer.add(fade, forKey: "contents")
+        }
+        contentImage.layer?.contents = image
+        contentImage.isHidden = image == nil
+        playMark.isHidden = image == nil || !ForkTabCardImage.isVideo(tab?.url)
+        if image != nil {
+            preview.image = nil
+            showsTile = false
+        }
+        updatePreviewPlaceholder()
+    }
+
+    /// Chromium's thumbnail of the page. Returns whether there was one.
+    @discardableResult
+    private func showScreenshot() -> Bool {
+        guard let tab else { return false }
+        showsTile = false
         let key = NSNumber(value: tab.guid)
         if let cached = Self.previews.object(forKey: key) {
             preview.image = cached
@@ -921,16 +1061,37 @@ final class ForkTabCardItem: NSCollectionViewItem {
             preview.image = nil
         }
         updatePreviewPlaceholder()
+        return preview.image != nil
     }
 
-    /// No thumbnail yet (a tab not shown since launch): its icon, large, on
-    /// a plate.
+    private func showTile(themeColor: NSColor?) {
+        preview.image = nil
+        showsTile = true
+        tileColor = themeColor
+        updatePreviewPlaceholder()
+    }
+
+    /// No picture: the favicon large on a plate, which as a tile takes the
+    /// site's colour (its theme colour, or its favicon's) with its line icon
+    /// faint behind.
     private func updatePreviewPlaceholder() {
-        let empty = preview.image == nil
+        let empty = preview.image == nil && contentImage.isHidden
         previewIcon.isHidden = !empty
         previewIcon.image = faviconImage ?? icon.image
+        let tile = empty && (showsTile || ForkTabCardImage.picture != .screenshot)
+        tileIcon.isHidden = !tile
+        if tile, let url = tab?.url.flatMap(URL.init(string:)) {
+            tileIcon.image = ForkSiteIconPicker.image(for: url, title: tab?.title)
+        }
+        let colour = tile ? (tileColor ?? faviconImage.flatMap(ForkTabCardImage.averageColor(of:))) : nil
         card.effectiveAppearance.performAsCurrentDrawingAppearance {
-            previewPlate.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(empty ? 0.06 : 0).cgColor
+            let isDark = card.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            tileIcon.contentTintColor = .labelColor
+            if let colour {
+                previewPlate.layer?.backgroundColor = colour.withAlphaComponent(isDark ? 0.32 : 0.22).cgColor
+            } else {
+                previewPlate.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(empty ? 0.06 : 0).cgColor
+            }
         }
     }
 
@@ -1024,6 +1185,12 @@ final class ForkTabCardItem: NSCollectionViewItem {
         if style == .cards {
             previewPlate.frame = NSRect(x: 5, y: 5, width: inner.width - 10, height: inner.height - 33)
             preview.frame = previewPlate.bounds
+            contentImage.frame = previewPlate.bounds
+            let tileSize = min(previewPlate.bounds.height * 0.8, 72)
+            // The plate isn't flipped: these sit at its bottom right.
+            tileIcon.frame = NSRect(x: previewPlate.bounds.width - tileSize - 6, y: -tileSize * 0.12,
+                                    width: tileSize, height: tileSize)
+            playMark.frame = NSRect(x: previewPlate.bounds.width - 24, y: 6, width: 18, height: 18)
             let iconSize: CGFloat = 30
             previewIcon.frame = NSRect(x: (previewPlate.bounds.width - iconSize) / 2,
                                        y: (previewPlate.bounds.height - iconSize) / 2, width: iconSize, height: iconSize)
@@ -1275,5 +1442,387 @@ final class ForkFolderChip: NSView {
         }
         label.textColor = ink
         glyph.contentTintColor = ink
+    }
+}
+
+// MARK: - Content image
+
+/// Fork: the picture a card shows for what its tab is about, rather than a
+/// screenshot of the page (Settings › Floating Tabs › Card picture). Tried in
+/// order, the first usable one wins:
+///
+/// 1. A rule on the link alone, so it works the moment the link changes and
+///    for a sleeping tab: a YouTube video's thumbnail from its id.
+/// 2. The image the page names for itself: `og:image`, `twitter:image`,
+///    `<link rel="image_src">`, then JSON-LD `image` or `thumbnailUrl`. Taken
+///    only while the page's `og:url` or canonical link is the tab's link, as
+///    sites that change page in place can leave the last page's tags behind.
+/// 3. The largest picture in the page's first screen: an `<img>` or a
+///    video's poster, landscape-ish and at least 200 × 120, not a logo or
+///    an avatar.
+/// 4. Nothing: the card falls back to the screenshot for a web app or a
+///    document, and to a tile in the site's colour for a site whose page is
+///    mostly its own frame (`prefersTile`).
+///
+/// Pictures are kept by link (tracking parameters and fragment dropped),
+/// scaled down to the card and stored as JPEG: in memory, and on disk under
+/// `TabCardImages` so a sleeping tab's card shows its picture after a
+/// restart. Off-the-record windows keep them in memory only. Downloads go
+/// without cookies, over https only.
+@MainActor
+enum ForkTabCardImage {
+    enum Picture: String {
+        case pageImage, screenshot, icon
+    }
+
+    /// What a link resolved to.
+    enum Result {
+        case image(NSImage)
+        /// Nothing found; the page's theme colour, if it named one.
+        case none(themeColor: NSColor?)
+    }
+
+    static var picture: Picture {
+        UserDefaults.standard.string(forKey: ForkSettings.Key.tabCardPicture).flatMap(Picture.init) ?? .pageImage
+    }
+
+    /// The pixel size pictures are scaled to: a card's preview at 2×.
+    private static let targetSize = CGSize(width: 600, height: 340)
+    private static let memory = NSCache<NSString, NSImage>()
+    /// Links already looked at that gave no picture, with the page's colour.
+    private static var misses: [String: NSColor?] = [:]
+    private static var inFlight: [String: [(Result) -> Void]] = [:]
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.timeoutIntervalForRequest = 8
+        configuration.urlCache = nil
+        return URLSession(configuration: configuration)
+    }()
+
+    // MARK: Keys
+
+    /// Tracking and share parameters, which never change what a link shows.
+    private static let droppedParameters: Set<String> = [
+        "fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid", "si", "feature", "ref", "ref_src", "pp",
+    ]
+
+    /// A link with the parts that never change what it shows removed.
+    static func key(for link: String?) -> String? {
+        guard let link, var components = URLComponents(string: link),
+              let scheme = components.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = components.host?.lowercased() else { return nil }
+        components.scheme = "https"
+        components.host = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        components.fragment = nil
+        let kept = (components.queryItems ?? []).filter { item in
+            let name = item.name.lowercased()
+            return !name.hasPrefix("utm_") && !droppedParameters.contains(name)
+                && !(host.contains("youtube.com") && name == "t")
+        }
+        components.queryItems = kept.isEmpty ? nil : kept.sorted { $0.name < $1.name }
+        return components.string
+    }
+
+    /// The picture already found for a link, without asking anything.
+    static func cached(for link: String?) -> NSImage? {
+        guard let key = key(for: link) else { return nil }
+        if let image = memory.object(forKey: key as NSString) { return image }
+        guard let data = try? Data(contentsOf: fileURL(for: key)), let image = NSImage(data: data) else { return nil }
+        memory.setObject(image, forKey: key as NSString)
+        touch(fileURL(for: key))
+        return image
+    }
+
+    /// Whether this link was looked at and gave no picture.
+    static func knownMiss(for link: String?) -> (miss: Bool, themeColor: NSColor?) {
+        guard let key = key(for: link), let colour = misses[key] else { return (false, nil) }
+        return (true, colour)
+    }
+
+    /// Forget a miss so the page is looked at again (after it loads).
+    static func forgetMiss(for link: String?) {
+        guard let key = key(for: link) else { return }
+        misses[key] = nil
+    }
+
+    // MARK: Resolving
+
+    /// Finds the picture for the tab's current link: a link rule first,
+    /// then, if `readPage`, the page itself. Calls back on the main actor.
+    static func resolve(_ tab: Tab, readPage: Bool, offTheRecord: Bool, completion: @escaping (Result) -> Void) {
+        guard let link = tab.url, let key = key(for: link) else { completion(.none(themeColor: nil)); return }
+        if let image = cached(for: link) { completion(.image(image)); return }
+        if let colour = misses[key], !readPage { completion(.none(themeColor: colour)); return }
+        if inFlight[key] != nil { inFlight[key]?.append(completion); return }
+        inFlight[key] = [completion]
+        Task { @MainActor in
+            let result = await find(tab: tab, link: link, key: key, readPage: readPage, offTheRecord: offTheRecord)
+            let waiting = inFlight.removeValue(forKey: key) ?? []
+            waiting.forEach { $0(result) }
+        }
+    }
+
+    private static func find(tab: Tab, link: String, key: String, readPage: Bool, offTheRecord: Bool) async -> Result {
+        for candidate in linkRule(link) {
+            if let image = await download(candidate) { return store(image, key: key, offTheRecord: offTheRecord) }
+        }
+        guard readPage, tab.webContentWrapper != nil else { return .none(themeColor: nil) }
+        let page = await readMetadata(of: tab)
+        // The tab moved on while the page was read.
+        guard self.key(for: tab.url) == key else { return .none(themeColor: nil) }
+        let colour = page?.themeColor
+        for candidate in page?.candidates ?? [] {
+            if let image = await download(candidate) { return store(image, key: key, offTheRecord: offTheRecord) }
+        }
+        misses[key] = .some(colour)
+        return .none(themeColor: colour)
+    }
+
+    private static func store(_ image: (NSImage, Data), key: String, offTheRecord: Bool) -> Result {
+        memory.setObject(image.0, forKey: key as NSString)
+        misses[key] = nil
+        if !offTheRecord { writeToDisk(image.1, key: key) }
+        return .image(image.0)
+    }
+
+    // MARK: Link rules
+
+    /// YouTube video ids from watch, short, Shorts, live and embed links.
+    static func youTubeVideoId(_ link: String?) -> String? {
+        guard let link, let components = URLComponents(string: link), let host = components.host?.lowercased() else { return nil }
+        let path = components.path.split(separator: "/").map(String.init)
+        var id: String?
+        if host == "youtu.be" {
+            id = path.first
+        } else if host.hasSuffix("youtube.com") || host.hasSuffix("youtube-nocookie.com") {
+            if path.first == "watch" {
+                id = components.queryItems?.first { $0.name == "v" }?.value
+            } else if let first = path.first, ["shorts", "live", "embed", "v"].contains(first), path.count > 1 {
+                id = path[1]
+            }
+        }
+        guard let id, id.count == 11, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
+        return id
+    }
+
+    /// Pictures a link points at by itself, best first.
+    private static func linkRule(_ link: String) -> [URL] {
+        if let id = youTubeVideoId(link) {
+            return ["maxresdefault", "hqdefault"].compactMap { URL(string: "https://i.ytimg.com/vi/\(id)/\($0).jpg") }
+        }
+        return []
+    }
+
+    /// Sites whose page is mostly their own frame, where a screenshot says
+    /// nothing about the tab: these fall back to the tile.
+    static func prefersTile(_ link: String?) -> Bool {
+        guard let host = link.flatMap({ URL(string: $0)?.host?.lowercased() }) else { return false }
+        return ["youtube.com", "twitch.tv", "netflix.com", "primevideo.com", "disneyplus.com", "vimeo.com",
+                "spotify.com", "music.apple.com", "soundcloud.com"].contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+
+    /// Whether the link is a video, for the play mark on the card.
+    static func isVideo(_ link: String?) -> Bool {
+        if youTubeVideoId(link) != nil { return true }
+        guard let link, let url = URL(string: link), let host = url.host?.lowercased() else { return false }
+        if host.hasSuffix("vimeo.com") { return url.pathComponents.count > 1 && url.pathComponents[1].allSatisfy(\.isNumber) }
+        if host.hasSuffix("twitch.tv") { return url.pathComponents.count > 1 }
+        return false
+    }
+
+    // MARK: The page
+
+    private struct Page {
+        let candidates: [URL]
+        let themeColor: NSColor?
+    }
+
+    private static func readMetadata(of tab: Tab) async -> Page? {
+        guard let reply = await ForkPageScripts.evaluate(metadataScript, in: tab) as? [String: Any] else { return nil }
+        let named = (reply["named"] as? [String]) ?? []
+        let pageLink = reply["pageLink"] as? String
+        // A page that changed in place may still carry the last page's tags.
+        let namedHold = pageLink.map { sameContent($0, tab.url) } ?? true
+        var links = namedHold ? named : []
+        if let largest = reply["largest"] as? String { links.append(largest) }
+        let base = (reply["base"] as? String).flatMap(URL.init(string:))
+        var seen = Set<String>()
+        let candidates = links.compactMap { URL(string: $0, relativeTo: base)?.absoluteURL }
+            .filter { $0.scheme == "https" && seen.insert($0.absoluteString).inserted }
+        return Page(candidates: Array(candidates.prefix(4)), themeColor: (reply["themeColor"] as? String).flatMap(color(fromCSS:)))
+    }
+
+    /// Two links for the same thing: same host and path, ignoring a
+    /// trailing slash; for a YouTube video, the same video.
+    private static func sameContent(_ a: String, _ b: String?) -> Bool {
+        if let id = youTubeVideoId(a) { return id == youTubeVideoId(b) }
+        guard let a = key(for: a).flatMap(URL.init(string:)), let b = key(for: b).flatMap(URL.init(string:)) else { return true }
+        let trim: (String) -> String = { $0.hasSuffix("/") ? String($0.dropLast()) : $0 }
+        return a.host == b.host && trim(a.path) == trim(b.path)
+    }
+
+    private static let metadataScript = """
+    (() => {
+      const meta = (sel) => { const e = document.querySelector(sel); return e && (e.content || e.href) || null; };
+      const named = [
+        meta('meta[property="og:image:secure_url"]'), meta('meta[property="og:image"]'), meta('meta[name="og:image"]'),
+        meta('meta[name="twitter:image"]'), meta('meta[property="twitter:image"]'), meta('meta[name="twitter:image:src"]'),
+        meta('link[rel="image_src"]')
+      ];
+      try {
+        for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+          const walk = (o) => {
+            if (!o || typeof o !== 'object') return;
+            if (Array.isArray(o)) { o.forEach(walk); return; }
+            for (const k of ['thumbnailUrl', 'image']) {
+              const v = o[k];
+              if (typeof v === 'string') named.push(v);
+              else if (Array.isArray(v) && v.length) named.push(typeof v[0] === 'string' ? v[0] : v[0] && v[0].url);
+              else if (v && typeof v === 'object' && v.url) named.push(v.url);
+            }
+            if (o['@graph']) walk(o['@graph']);
+          };
+          walk(JSON.parse(s.textContent));
+        }
+      } catch (_) {}
+      let best = null, bestArea = 0;
+      const skip = /logo|avatar|icon|sprite|badge|emoji|profile/i;
+      const consider = (src, w, h, el) => {
+        if (!src || src.startsWith('data:') || w < 200 || h < 120) return;
+        const ratio = w / h;
+        if (ratio < 1 || ratio > 2.4) return;
+        const hint = (el.alt || '') + ' ' + (el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className || '') + ' ' + (el.id || '');
+        if (skip.test(hint) || skip.test(src)) return;
+        if (w * h > bestArea) { bestArea = w * h; best = src; }
+      };
+      for (const img of document.images) {
+        const r = img.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight * 1.2 || r.width === 0) continue;
+        consider(img.currentSrc || img.src, r.width, r.height, img);
+      }
+      for (const v of document.querySelectorAll('video[poster]')) {
+        const r = v.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight * 1.2) continue;
+        consider(v.poster, r.width, r.height, v);
+      }
+      return {
+        named: named.filter(Boolean),
+        largest: best,
+        pageLink: meta('meta[property="og:url"]') || meta('link[rel="canonical"]'),
+        base: document.baseURI,
+        themeColor: meta('meta[name="theme-color"]')
+      };
+    })()
+    """
+
+    // MARK: Downloads
+
+    /// Fetches an image and scales it to the card: the image and its JPEG.
+    private static func download(_ url: URL) async -> (NSImage, Data)? {
+        guard url.scheme == "https" else { return nil }
+        var request = URLRequest(url: url)
+        request.setValue("image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", forHTTPHeaderField: "Accept")
+        guard let (data, response) = try? await session.data(for: request),
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              data.count < 8_000_000 else { return nil }
+        return await Task.detached(priority: .utility) { scaled(data) }.value
+    }
+
+    private nonisolated static func scaled(_ data: Data) -> (NSImage, Data)? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
+              let height = properties[kCGImagePropertyPixelHeight] as? CGFloat,
+              // YouTube answers a missing size with a 120 × 90 grey placeholder.
+              width >= 200, height >= 110 else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: 600,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+        ]
+        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        let rep = NSBitmapImageRep(cgImage: thumbnail)
+        guard let jpeg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.78]) else { return nil }
+        let image = NSImage(cgImage: thumbnail, size: NSSize(width: thumbnail.width, height: thumbnail.height))
+        return (image, jpeg)
+    }
+
+    // MARK: Disk
+
+    private static let directory: URL = {
+        let url = URL(fileURLWithPath: FileSystemUtils.phiBrowserDataDirectory()).appendingPathComponent("TabCardImages")
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }()
+    private static let diskLimit = 50 * 1024 * 1024
+    private static var writesSinceTrim = 0
+
+    private static func fileURL(for key: String) -> URL {
+        var hash: UInt64 = 0xcbf29ce484222325
+        for byte in key.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
+        return directory.appendingPathComponent(String(hash, radix: 16) + ".jpg")
+    }
+
+    private static func touch(_ url: URL) {
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
+    }
+
+    private static func writeToDisk(_ data: Data, key: String) {
+        let url = fileURL(for: key)
+        Task.detached(priority: .background) {
+            try? data.write(to: url, options: .atomic)
+            await MainActor.run {
+                writesSinceTrim += 1
+                if writesSinceTrim >= 20 { writesSinceTrim = 0; trimDisk() }
+            }
+        }
+    }
+
+    /// Keeps the folder under its limit, dropping the least recently used.
+    private static func trimDisk() {
+        let folder = directory, limit = diskLimit
+        Task.detached(priority: .background) {
+            let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
+            guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys) else { return }
+            var entries = files.compactMap { url -> (URL, Date, Int)? in
+                guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
+                return (url, values.contentModificationDate ?? .distantPast, values.fileSize ?? 0)
+            }
+            var total = entries.reduce(0) { $0 + $1.2 }
+            entries.sort { $0.1 < $1.1 }
+            for entry in entries where total > limit {
+                try? FileManager.default.removeItem(at: entry.0)
+                total -= entry.2
+            }
+        }
+    }
+
+    // MARK: Colour
+
+    private static func color(fromCSS css: String) -> NSColor? {
+        var hex = css.trimmingCharacters(in: .whitespaces).lowercased()
+        guard hex.hasPrefix("#") else { return nil }
+        hex.removeFirst()
+        if hex.count == 3 { hex = hex.map { "\($0)\($0)" }.joined() }
+        guard hex.count == 6, let value = UInt32(hex, radix: 16) else { return nil }
+        return NSColor(srgbRed: CGFloat((value >> 16) & 0xff) / 255, green: CGFloat((value >> 8) & 0xff) / 255,
+                       blue: CGFloat(value & 0xff) / 255, alpha: 1)
+    }
+
+    /// A favicon's average colour, for a tile when the page names none.
+    static func averageColor(of image: NSImage) -> NSColor? {
+        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        guard let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .medium
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let alpha = CGFloat(pixel[3]) / 255
+        guard alpha > 0.1 else { return nil }
+        return NSColor(srgbRed: CGFloat(pixel[0]) / 255 / alpha, green: CGFloat(pixel[1]) / 255 / alpha,
+                       blue: CGFloat(pixel[2]) / 255 / alpha, alpha: 1)
     }
 }

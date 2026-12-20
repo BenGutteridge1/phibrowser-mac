@@ -172,6 +172,7 @@ struct ForkFloatingTabsRows: View {
     @AppStorage(ForkSettings.Key.tabManagerClosesOnChoice) private var closesOnChoice = true
     @AppStorage(ForkSettings.Key.tabManagerTransparent) private var transparent = true
     @AppStorage(ForkSettings.Key.tabManagerUsesCards) private var usesCards = true
+    @AppStorage(ForkSettings.Key.tabCardPicture) private var cardPicture = ForkTabCardImage.Picture.pageImage.rawValue
     @AppStorage(ForkSettings.Key.tabPanesAnimation) private var animation = "spring"
     @AppStorage(ForkSettings.Key.tabPanesAnimationSpeed) private var speed = 1.0
 
@@ -183,6 +184,37 @@ struct ForkFloatingTabsRows: View {
                 description: NSLocalizedString("settings.general.fork.tabManagerCards.description", value: "Tabs show as two columns of cards with previews. Off, they show as a list like the sidebar's. The window's left edge reveals the tabs on hover; ⌘S keeps them open.",
                     comment: "General settings - description under the Floating Tabs card view toggle"),
                 isOn: $usesCards)
+            if usesCards {
+                Divider()
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(NSLocalizedString("settings.general.fork.tabCardPicture.title", value: "Card picture",
+                            comment: "General settings - picker for what a Floating Tabs card shows above its title"))
+                            .font(.system(size: 13))
+                            .themedForeground(.textPrimary)
+                        Text(NSLocalizedString("settings.general.fork.tabCardPicture.description", value: "Page image shows what the tab is about: a video's thumbnail, an article's picture. It follows the tab to a new link and falls back to a screenshot or the site's icon.",
+                            comment: "General settings - description under the Floating Tabs card picture picker"))
+                            .font(.system(size: 11))
+                            .themedForeground(.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    Picker("", selection: $cardPicture) {
+                        Text(NSLocalizedString("settings.general.fork.tabCardPicture.pageImage", value: "Page image",
+                            comment: "Card picture option - the page's own picture, such as a video's thumbnail"))
+                            .tag(ForkTabCardImage.Picture.pageImage.rawValue)
+                        Text(NSLocalizedString("settings.general.fork.tabCardPicture.screenshot", value: "Screenshot",
+                            comment: "Card picture option - a screenshot of the page"))
+                            .tag(ForkTabCardImage.Picture.screenshot.rawValue)
+                        Text(NSLocalizedString("settings.general.fork.tabCardPicture.icon", value: "Icon",
+                            comment: "Card picture option - the site's icon on its colour, with nothing downloaded"))
+                            .tag(ForkTabCardImage.Picture.icon.rawValue)
+                    }
+                    .labelsHidden()
+                    .frame(width: 120)
+                }
+                .padding(.vertical, 12)
+            }
             Divider()
             ForkToggleRow(
                 title: NSLocalizedString("settings.general.fork.tabManagerClosesOnChoice.title", value: "Close after choosing a tab",

@@ -103,9 +103,9 @@ final class ForkTabManager: NSObject {
                     }
                 }
             }
-        // Cards or list: open panes take the new style.
+        // Cards or list, and the cards' picture: open panes take the new style.
         styleObserver = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
-            .map { _ in ForkSettings.tabManagerUsesCards }
+            .map { _ in "\(ForkSettings.tabManagerUsesCards) \(UserDefaults.standard.string(forKey: ForkSettings.Key.tabCardPicture) ?? "")" }
             .removeDuplicates()
             .dropFirst()
             .receive(on: DispatchQueue.main)

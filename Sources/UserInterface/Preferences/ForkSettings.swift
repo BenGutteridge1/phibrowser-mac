@@ -157,6 +157,9 @@ enum ForkSettings {
         static let tabManagerShowsClearAll = "fork.tabManager.showsClearAll"
         static let tabManagerTransparent = "fork.tabManager.transparent"
         static let tabManagerUsesCards = "fork.tabManager.cards"
+        /// Floating Tabs cards: the page's own picture, a screenshot, or a
+        /// tile (`ForkTabCardImage.Picture`).
+        static let tabCardPicture = "fork.tabCards.picture"
         /// ⌘T and ⌘L open the omnibox as a bar docked at the bottom of the
         /// window rather than centred.
         static let omniboxDocked = "fork.omnibox.docked"
