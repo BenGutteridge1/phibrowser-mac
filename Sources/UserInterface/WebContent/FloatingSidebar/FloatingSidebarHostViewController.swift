@@ -1453,7 +1453,7 @@ final class FloatingSidebarHostViewController: NSViewController {
             }
             // Fork: stay while a card or popup opened from the panel is up;
             // look again until it closes.
-            if forkKeepsFloatingSidebarOpen {
+            if forkKeepsFloatingSidebarOpenAtHide() {
                 scheduleFloatingSidebarHide()
                 return
             }

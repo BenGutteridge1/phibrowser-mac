@@ -933,6 +933,7 @@ struct ExtensionPopoverButton: View {
     let browserState: BrowserState?
 
     @State private var anchorView: NSView?
+    @StateObject private var pointerLeaveWatcher = ForkExtensionMenuPointerLeaveWatcher()
 
     var body: some View {
         let isPresented = Binding(
@@ -946,9 +947,11 @@ struct ExtensionPopoverButton: View {
             .background(
                 AddressBarAnchorView { view in
                     anchorView = view
+                    pointerLeaveWatcher.anchorView = view
                 }
                 .allowsHitTesting(false)
             )
+        .forkClosesExtensionMenuOnPointerLeave(pointerLeaveWatcher, isPresented: $isShown)
         .popover(isPresented: isPresented, arrowEdge: .top) {
             if let manager = extensionManager, let browserState {
                 ExtensionList(
@@ -957,6 +960,7 @@ struct ExtensionPopoverButton: View {
                     onRequestDismiss: { isShown = false },
                     triggerAnchorView: anchorView
                 )
+                .forkExtensionMenuContent(pointerLeaveWatcher)
             } else {
                 EmptyView()
             }

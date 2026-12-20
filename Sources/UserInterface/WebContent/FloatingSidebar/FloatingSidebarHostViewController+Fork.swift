@@ -6,16 +6,31 @@
 import AppKit
 
 extension FloatingSidebarHostViewController {
-    /// Fork: whether something opened from the hover-revealed sidebar is up
-    /// beside it, so the sidebar stays while the pointer is over that
+    /// Fork: asked as the sidebar is about to hide, with the pointer gone
+    /// from it. Whether something opened from the hover-revealed sidebar is
+    /// up beside it, so the sidebar stays while the pointer is over that
     /// instead: a pinned tab's live card, or a window of this browser
-    /// window's own that has the keyboard, such as an extension's popup or
-    /// the address bar's suggestions (Chromium attaches those as child
-    /// windows). The history panel is the exception: it belongs to the page.
-    var forkKeepsFloatingSidebarOpen: Bool {
+    /// window's own that has the keyboard, such as the address bar's
+    /// suggestions (Chromium attaches those as child windows). The history
+    /// panel is the exception: it belongs to the page. An extension's popup
+    /// holds the sidebar only while the pointer is on it: left behind, it
+    /// closes and the sidebar goes with it.
+    func forkKeepsFloatingSidebarOpenAtHide() -> Bool {
         guard let window = view.window else { return false }
         if ForkPinnedLivePreview.isShowingCard(over: window) { return true }
         if NSWindow.pointerIsOverChildWindow(of: window) { return true }
+        if NSWindow.dismissAttachedWebPopup(of: window) { return false }
+        return NSWindow.keyWindowIsAttached(to: window)
+    }
+}
+
+extension NSWindow {
+    /// Whether a window attached below `window` has the keyboard, such as an
+    /// extension's popup or the address bar's suggestions: Chromium attaches
+    /// those as child windows, and an extension popup stays up until the
+    /// browser window is activated. The history panel is the exception: it
+    /// belongs to the page.
+    static func keyWindowIsAttached(to window: NSWindow) -> Bool {
         guard let key = NSApp.keyWindow, key !== window,
               !ForkHistoryPanelController.isHistoryPanel(key) else { return false }
         var ancestor = key.parent
@@ -25,9 +40,26 @@ extension FloatingSidebarHostViewController {
         }
         return false
     }
-}
 
-extension NSWindow {
+    /// The window attached below `window` that has the keyboard when it
+    /// shows a page, as an extension's popup does (Chromium's page view,
+    /// RenderWidgetHostViewCocoa, is in it).
+    static func attachedKeyWebPopup(of window: NSWindow) -> NSWindow? {
+        guard keyWindowIsAttached(to: window), let key = NSApp.keyWindow,
+              let content = key.contentView, content.forkContainsWebPage else { return nil }
+        return key
+    }
+
+    /// Closes an extension's popup attached to `window` by giving the
+    /// keyboard back to `window`: Chromium closes the popup once its
+    /// browser window is activated. Returns whether there was one.
+    @discardableResult
+    static func dismissAttachedWebPopup(of window: NSWindow) -> Bool {
+        guard attachedKeyWebPopup(of: window) != nil, window.isVisible else { return false }
+        window.makeKey()
+        return true
+    }
+
     /// Whether the pointer is over a window attached to `window` that takes
     /// pointer events, such as an extension's popup or a pinned tab's card:
     /// hovered, it need not be the key window. Tooltips that pass events
@@ -46,3 +78,14 @@ extension NSWindow {
     }
 }
 
+private extension NSView {
+    /// Whether a Chromium page view is in this view's subtree.
+    var forkContainsWebPage: Bool {
+        var pending: [NSView] = [self]
+        while let view = pending.popLast() {
+            if NSStringFromClass(type(of: view)).contains("RenderWidgetHostView") { return true }
+            pending.append(contentsOf: view.subviews)
+        }
+        return false
+    }
+}

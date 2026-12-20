@@ -693,15 +693,22 @@ final class ForkTabCardsPresenter: NSObject {
         let point = host.convert(window.mouseLocationOutsideOfEventStream, from: nil)
         let inside = point.x <= Self.edgeInset + 4
             || panes.contains { !$0.isHidden && $0.frame.insetBy(dx: -14, dy: -14).contains(point) }
-            // A pinned tab's card or an extension popup, floating beside the
-            // panes, is in use while the pointer is over it.
+            // A pinned tab's card, floating beside the panes, is in use while
+            // the pointer is over it.
             || NSWindow.pointerIsOverChildWindow(of: window)
+        // An extension popup keeps the keyboard until the browser window is
+        // activated, so it would outlive the pointer leaving it. It holds
+        // the panes only while the pointer is on it (above); left behind,
+        // it closes with them, as the hover sidebar's does. Other attached
+        // windows with the keyboard (the address bar's suggestions) hold.
+        let popupOpen = NSWindow.attachedKeyWebPopup(of: window) == nil
+            && NSWindow.keyWindowIsAttached(to: window)
         // A search in use (something typed, or a group picked) keeps the
         // panes up; an empty one doesn't, so hover-opened panes still slip away.
         let searchInUse = isSearching
             && (!search.query.trimmingCharacters(in: .whitespaces).isEmpty || search.scope != nil)
         let busy = NSEvent.pressedMouseButtons != 0 || isMenuTracking || searchInUse
-        if inside || busy {
+        if inside || popupOpen || busy {
             pointerOutsideSince = nil
             return
         }
@@ -712,6 +719,7 @@ final class ForkTabCardsPresenter: NSObject {
         let shownFor = Date().timeIntervalSince(openedAt ?? .distantPast)
         if Date().timeIntervalSince(since) >= FloatingSidebarHostViewController.floatingSidebarHideDelay,
            shownFor >= FloatingSidebarHostViewController.floatingSidebarMinimumVisibleDuration {
+            NSWindow.dismissAttachedWebPopup(of: window)
             close(animated: true)
         }
     }

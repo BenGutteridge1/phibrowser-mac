@@ -266,6 +266,7 @@ struct HeaderExtensionMenuButton: View {
     let showsManagement: Bool
 
     @State private var anchorView: NSView?
+    @StateObject private var pointerLeaveWatcher = ForkExtensionMenuPointerLeaveWatcher()
 
     init(
         extensionManager: ExtensionManager?,
@@ -294,9 +295,11 @@ struct HeaderExtensionMenuButton: View {
         .background(
             AddressBarAnchorView { view in
                 anchorView = view
+                pointerLeaveWatcher.anchorView = view
             }
             .allowsHitTesting(false)
         )
+        .forkClosesExtensionMenuOnPointerLeave(pointerLeaveWatcher, isPresented: $isPopoverShown)
         .popover(isPresented: $isPopoverShown, arrowEdge: .bottom) {
             if let manager = extensionManager, let browserState {
                 ExtensionList(
@@ -308,6 +311,7 @@ struct HeaderExtensionMenuButton: View {
                     triggerAnchorView: anchorView
                 )
                 .preferredColorScheme(colorScheme)
+                .forkExtensionMenuContent(pointerLeaveWatcher)
             }
         }
     }
