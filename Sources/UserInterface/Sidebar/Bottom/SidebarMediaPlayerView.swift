@@ -617,15 +617,19 @@ struct SidebarMediaPlayerView: View {
             }
     }
 
-    /// Fork: a double click on the card's body, off its buttons, dismisses
-    /// the player as its chevron does. The buttons take their own clicks
-    /// first, so double-clicking one never dismisses.
-    private func dismissOnDoubleClick(_ item: SidebarMediaController.Item) -> some Gesture {
-        TapGesture(count: 2).onEnded {
-            guard controller.matchesCurrentSource(item) else { return }
-            SidebarMediaAnalytics.capture("dismiss")
-            controller.dismissCurrent(for: item, from: surface)
-        }
+    /// Fork: the card's body behind a row's buttons, where a drag cycles
+    /// sources and a double click dismisses the player as its chevron does.
+    /// It sits behind the buttons rather than around them, so a button's
+    /// click never waits to see whether a second click follows.
+    private func cardBody(_ item: SidebarMediaController.Item) -> some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(TapGesture(count: 2).onEnded {
+                guard controller.matchesCurrentSource(item) else { return }
+                SidebarMediaAnalytics.capture("dismiss")
+                controller.dismissCurrent(for: item, from: surface)
+            })
+            .simultaneousGesture(cardDragGesture(item))
     }
 
     /// The source tab's title for the icon's tooltip. A tab left paused in
@@ -719,8 +723,7 @@ struct SidebarMediaPlayerView: View {
         }
         .padding(.horizontal, isTopBar ? 3 : 8)
         .frame(height: isTopBar ? TopBarController.miniPlayerHeight : 32)
-        .contentShape(Rectangle())
-        .gesture(dismissOnDoubleClick(item))
+        .background(cardBody(item))
         .simultaneousGesture(cardDragGesture(item))
     }
 
@@ -761,6 +764,7 @@ struct SidebarMediaPlayerView: View {
                         .foregroundStyle(foreground)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .allowsHitTesting(false)
                         .accessibilityIdentifier("sidebarMedia.title")
                     if item.playback.canPictureInPicture {
                         Button {
@@ -805,10 +809,10 @@ struct SidebarMediaPlayerView: View {
                         .font(.system(size: 10))
                         .foregroundStyle(secondary)
                         .lineLimit(1)
+                        .allowsHitTesting(false)
                 }
             }
-            .contentShape(Rectangle())
-            .gesture(dismissOnDoubleClick(item))
+            .background(cardBody(item))
             .simultaneousGesture(cardDragGesture(item))
 
             if item.playback.isLive {
