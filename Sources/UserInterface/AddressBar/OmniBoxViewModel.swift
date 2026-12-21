@@ -529,7 +529,7 @@ class OmniBoxViewModel: ObservableObject {
             handleNavigationAction(for: selected, commandKeyPressed: commandKeyPressed)
         } else if !state.inputText.isEmpty {
             let url = URLProcessor.processUserInput(state.inputText)
-            openURL(url)
+            openURL(url, commandKeyPressed: commandKeyPressed)
         }
     }
 
@@ -686,7 +686,8 @@ class OmniBoxViewModel: ObservableObject {
         // link-foreground child of `currentTab`; on a bound row that would be
         // diverted straight into a Peek. Claim it as an address-bar tab first.
         // Splits and commands are opened by Phi, never as a new Chromium tab.
-        if disposition == .newForegroundTab, !suggestion.isNativeSplit, suggestion.v2Kind != "command" {
+        if disposition == .newForegroundTab || disposition == .newBackgroundTab,
+           !suggestion.isNativeSplit, suggestion.v2Kind != "command" {
             claimUpcomingNewTab()
         }
         if routesOmniboxV2 {
@@ -721,6 +722,10 @@ class OmniBoxViewModel: ObservableObject {
         if commandKeyPressed, suggestion.hasTabMatch || suggestion.isNativeEntity {
             return .switchToTab
         }
+        // Fork: ⌘Return on anything else opens it in a new tab behind this one.
+        if commandKeyPressed, !suggestion.isNativeSplit, suggestion.v2Kind != "command" {
+            return .newBackgroundTab
+        }
         if navigatesCurrentTab {
             return .currentTab
         }
@@ -745,6 +750,12 @@ class OmniBoxViewModel: ObservableObject {
                 browserState.openTab(url)
             } else {
                 browserState.createOrdinaryTab(url)
+            }
+        } else if commandKeyPressed {
+            // Fork: ⌘Return opens the submission in a new tab behind this one.
+            claimUpcomingNewTab()
+            if !routeIfSpaceRuleMatches(url, ordinaryNewTab: true) {
+                browserState.createTab(url, focusAfterCreate: false)
             }
         } else if navigatesCurrentTab {
             navigateCurrentTab(to: url)
