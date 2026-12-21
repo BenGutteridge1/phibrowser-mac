@@ -426,6 +426,8 @@ struct SidebarMediaPlayerView: View {
                 .accessibilityIdentifier("sidebarMedia.card")
                 .allowsHitTesting(controller.activeSurface == surface)
                 .accessibilityHidden(controller.activeSurface != surface)
+                // Compact with title swaps its title for the controls on hover.
+                .onHover { isHovering = $0 }
                 .onChange(of: controller.activeSurface) { _, activeSurface in
                     if activeSurface != surface { resetInteraction() }
                 }
@@ -645,6 +647,7 @@ struct SidebarMediaPlayerView: View {
     private func transportRow(_ item: SidebarMediaController.Item) -> some View {
         let isTopBar = surface.kind == .topBar
         let showsTrackControls = !isTopBar || self.showsTrackControls
+        let restsOnTitle = showsTitleAtRest
         return HStack(spacing: 4) {
             Button(action: {
                 iconClicks += 1
@@ -681,6 +684,10 @@ struct SidebarMediaPlayerView: View {
                 }
             }
 
+            if restsOnTitle {
+                restingTitle(item)
+                    .transition(.opacity)
+            } else {
             Spacer(minLength: 0)
             HStack(spacing: 2) {
                 if showsTrackControls {
@@ -720,11 +727,71 @@ struct SidebarMediaPlayerView: View {
                     .accessibilityAddTraits(controller.isVolumeExpanded ? .isSelected : [])
                     .accessibilityValue(item.playback.isMuted ? mutedStatusLabel : unmutedStatusLabel)
             }
+            }
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: restsOnTitle)
         .padding(.horizontal, isTopBar ? 3 : 8)
         .frame(height: isTopBar ? TopBarController.miniPlayerHeight : 32)
+        .overlay(alignment: .bottom) { compactProgress(item) }
         .background(cardBody(item))
         .simultaneousGesture(cardDragGesture(item))
+    }
+
+    /// Fork: Compact with title shows the media's title and time played while
+    /// the pointer is elsewhere; hovering or focusing the card brings the
+    /// controls back in their place.
+    private var showsTitleAtRest: Bool {
+        controller.presentationMode == .compactTitle && !controller.isExpanded
+            && !isHovering && !compactFocused && !playPauseFocused && !controller.isVolumeExpanded
+    }
+
+    private func restingTitle(_ item: SidebarMediaController.Item) -> some View {
+        HStack(spacing: 6) {
+            Text(item.playback.title.isEmpty ? fallbackTitle : item.playback.title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(foreground)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if item.playback.isLive {
+                Text(liveLabel)
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(secondary)
+            } else if let position = item.playback.currentTime {
+                Text(Self.timeString(max(0, scrubbing ? scrubValue : position)))
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(secondary)
+            }
+        }
+        .padding(.trailing, 4)
+        // Clicks and drags fall through to the card's body behind.
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Fork: the compact modes' progress, a hairline version of the expanded
+    /// player's timeline in its colours, along the card's bottom edge and cut
+    /// to the card's rounded corners.
+    @ViewBuilder
+    private func compactProgress(_ item: SidebarMediaController.Item) -> some View {
+        let mode = controller.presentationMode
+        if mode == .alwaysCompact || mode == .compactTitle, !controller.isExpanded,
+           !item.playback.isLive, let duration = item.playback.duration, duration > 0,
+           let position = item.playback.currentTime {
+            let fraction = min(max(position / duration, 0), 1)
+            GeometryReader { geometry in
+                ZStack(alignment: .bottomLeading) {
+                    Rectangle().fill(secondary.opacity(0.34))
+                        .frame(height: 2)
+                    Rectangle().fill(foreground.opacity(0.8))
+                        .frame(width: geometry.size.width * fraction, height: 2)
+                }
+                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .bottomLeading)
+                .clipShape(RoundedRectangle(cornerRadius: surface.kind == .topBar ? 8 : 9))
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .animation(reduceMotion ? nil : .linear(duration: 1), value: fraction)
+        }
     }
 
     private func volumeRow(_ item: SidebarMediaController.Item) -> some View {

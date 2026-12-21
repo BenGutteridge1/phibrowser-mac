@@ -951,7 +951,7 @@ final class SidebarMediaController: ObservableObject {
         guard activeSurface?.kind != .topBar else { isExpanded = false; return }
         switch presentationMode {
         case .alwaysExpanded: isExpanded = true
-        case .alwaysCompact: isExpanded = false
+        case .alwaysCompact, .compactTitle: isExpanded = false
         case .dynamic:
             if resetDynamic { isExpanded = false }
         }

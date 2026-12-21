@@ -106,6 +106,9 @@ enum PeekPanelSize: String, CaseIterable, Identifiable {
 enum SidebarMediaPresentationMode: String, CaseIterable, Identifiable {
     case alwaysExpanded
     case alwaysCompact
+    /// Fork: compact, showing the title, time played and progress at rest; the
+    /// controls take their place while the pointer is on it.
+    case compactTitle
     case dynamic
 
     var id: String { rawValue }
@@ -116,6 +119,8 @@ enum SidebarMediaPresentationMode: String, CaseIterable, Identifiable {
             return NSLocalizedString("settings.general.sidebarMedia.alwaysExpandedOption", value: "Always expanded", comment: "Sidebar media presentation option - Show the full player whenever background media is available")
         case .alwaysCompact:
             return NSLocalizedString("settings.general.sidebarMedia.alwaysCompactOption", value: "Always compact", comment: "Sidebar media presentation option - Keep transport controls compact without pointer or keyboard expansion")
+        case .compactTitle:
+            return NSLocalizedString("settings.general.sidebarMedia.compactTitleOption", value: "Compact with title", comment: "Mini Player display option - Compact player showing the title, time played and progress, with the controls on hover")
         case .dynamic:
             return NSLocalizedString("settings.general.sidebarMedia.dynamicOption", value: "Auto", comment: "Mini Player display option - Expand after a brief pointer hover, or immediately using keyboard focus or VoiceOver")
         }

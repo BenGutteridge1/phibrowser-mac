@@ -336,7 +336,7 @@ struct AdvancedSettingsView: View {
                     Text(NSLocalizedString("settings.advanced.miniPlayer.offOption", value: "Off",
                                            comment: "Mini Player display option - Hide the player while media continues playing"))
                         .tag(Optional<SidebarMediaPresentationMode>.none)
-                    ForEach([SidebarMediaPresentationMode.dynamic, .alwaysExpanded, .alwaysCompact]) { mode in
+                    ForEach([SidebarMediaPresentationMode.dynamic, .alwaysExpanded, .alwaysCompact, .compactTitle]) { mode in
                         Text(mode.displayName).tag(Optional(mode))
                     }
                 }
