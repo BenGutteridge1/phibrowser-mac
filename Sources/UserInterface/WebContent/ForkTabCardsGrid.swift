@@ -925,7 +925,7 @@ final class ForkTabCardItem: NSCollectionViewItem {
                 .sink { [weak self, weak tab] _ in
                     guard let tab else { return }
                     Self.previews.removeObject(forKey: NSNumber(value: tab.guid))
-                    ForkTabCardImage.forgetMiss(for: tab.url)
+                    ForkTabCardImage.forgetPage(for: tab.url)
                     self?.loadPreview(pageReady: true)
                 }
                 .store(in: &cancellables)
@@ -1012,7 +1012,7 @@ final class ForkTabCardItem: NSCollectionViewItem {
                 let retry = DispatchWorkItem { [weak self] in
                     guard let self, generation == self.pictureGeneration else { return }
                     let loaded = self.tab.map { $0.webContentWrapper != nil && !$0.isLoading } ?? false
-                    if loaded { ForkTabCardImage.forgetMiss(for: self.tab?.url) }
+                    if loaded { ForkTabCardImage.forgetPage(for: self.tab?.url) }
                     self.resolvePicture(readPage: loaded, retryAfter: readPage ? nil : 4)
                 }
                 self.pictureRetry = retry
@@ -1489,6 +1489,12 @@ enum ForkTabCardImage {
     /// The pixel size pictures are scaled to: a card's preview at 2×.
     private static let targetSize = CGSize(width: 600, height: 340)
     private static let memory = NSCache<NSString, NSImage>()
+    /// Pictures taken from what a page shows now rather than what it names
+    /// for itself (a feed's first video, its largest picture), with when they
+    /// were found. A home page or feed changes, so these are kept in memory
+    /// only, for a short while, and looked for again when the page loads.
+    private static var volatile: [String: Date] = [:]
+    private static let volatileLifetime: TimeInterval = 120
     /// Links already looked at that gave no picture, with the page's colour.
     private static var misses: [String: NSColor?] = [:]
     private static var inFlight: [String: [(Result) -> Void]] = [:]
@@ -1528,6 +1534,13 @@ enum ForkTabCardImage {
     /// The picture already found for a link, without asking anything.
     static func cached(for link: String?) -> NSImage? {
         guard let key = key(for: link) else { return nil }
+        if let found = volatile[key] {
+            guard Date().timeIntervalSince(found) < volatileLifetime else {
+                forgetPage(for: link)
+                return nil
+            }
+            return memory.object(forKey: key as NSString)
+        }
         if let image = memory.object(forKey: key as NSString) { return image }
         guard let data = try? Data(contentsOf: fileURL(for: key)), let image = NSImage(data: data) else { return nil }
         memory.setObject(image, forKey: key as NSString)
@@ -1541,10 +1554,12 @@ enum ForkTabCardImage {
         return (true, colour)
     }
 
-    /// Forget a miss so the page is looked at again (after it loads).
-    static func forgetMiss(for link: String?) {
+    /// The page loaded again: forget what was found from what it showed
+    /// (and that it showed nothing), so it is looked at afresh.
+    static func forgetPage(for link: String?) {
         guard let key = key(for: link) else { return }
         misses[key] = nil
+        if volatile.removeValue(forKey: key) != nil { memory.removeObject(forKey: key as NSString) }
     }
 
     // MARK: Resolving
@@ -1566,7 +1581,7 @@ enum ForkTabCardImage {
 
     private static func find(tab: Tab, link: String, key: String, readPage: Bool, offTheRecord: Bool) async -> Result {
         for candidate in linkRule(link) {
-            if let image = await download(candidate) { return store(image, key: key, offTheRecord: offTheRecord) }
+            if let image = await download(candidate) { return store(image, key: key, offTheRecord: offTheRecord, volatile: false) }
         }
         guard readPage, tab.webContentWrapper != nil else { return .none(themeColor: nil) }
         let page = await readMetadata(of: tab)
@@ -1574,16 +1589,23 @@ enum ForkTabCardImage {
         guard self.key(for: tab.url) == key else { return .none(themeColor: nil) }
         let colour = page?.themeColor
         for candidate in page?.candidates ?? [] {
-            if let image = await download(candidate) { return store(image, key: key, offTheRecord: offTheRecord) }
+            if let image = await download(candidate.url) {
+                return store(image, key: key, offTheRecord: offTheRecord, volatile: candidate.volatile)
+            }
         }
         misses[key] = .some(colour)
         return .none(themeColor: colour)
     }
 
-    private static func store(_ image: (NSImage, Data), key: String, offTheRecord: Bool) -> Result {
+    private static func store(_ image: (NSImage, Data), key: String, offTheRecord: Bool, volatile isVolatile: Bool) -> Result {
         memory.setObject(image.0, forKey: key as NSString)
         misses[key] = nil
-        if !offTheRecord { writeToDisk(image.1, key: key) }
+        if isVolatile {
+            volatile[key] = Date()
+        } else {
+            volatile[key] = nil
+            if !offTheRecord { writeToDisk(image.1, key: key) }
+        }
         return .image(image.0)
     }
 
@@ -1635,7 +1657,7 @@ enum ForkTabCardImage {
     // MARK: The page
 
     private struct Page {
-        let candidates: [URL]
+        let candidates: [(url: URL, volatile: Bool)]
         let themeColor: NSColor?
     }
 
@@ -1645,13 +1667,24 @@ enum ForkTabCardImage {
         let pageLink = reply["pageLink"] as? String
         // A page that changed in place may still carry the last page's tags.
         let namedHold = pageLink.map { sameContent($0, tab.url) } ?? true
-        var links = namedHold ? named : []
-        if let largest = reply["largest"] as? String { links.append(largest) }
+        var links: [(String, Bool)] = []
+        // A YouTube page that is not a video (home, a channel, search): the
+        // first video it lists, rather than YouTube's own logo.
+        if let first = reply["firstVideo"] as? String, let id = youTubeVideoId(first) {
+            links += ["maxresdefault", "hqdefault"].map { ("https://i.ytimg.com/vi/\(id)/\($0).jpg", true) }
+        }
+        // YouTube's other pages name only its logo for themselves.
+        let youTubeFeed = (URL(string: tab.url ?? "")?.host?.lowercased()).map {
+            $0 == "youtube.com" || $0.hasSuffix(".youtube.com")
+        } ?? false
+        if namedHold, !youTubeFeed { links += named.map { ($0, false) } }
+        if let largest = reply["largest"] as? String { links.append((largest, true)) }
         let base = (reply["base"] as? String).flatMap(URL.init(string:))
         var seen = Set<String>()
-        let candidates = links.compactMap { URL(string: $0, relativeTo: base)?.absoluteURL }
-            .filter { $0.scheme == "https" && seen.insert($0.absoluteString).inserted }
-        return Page(candidates: Array(candidates.prefix(4)), themeColor: (reply["themeColor"] as? String).flatMap(color(fromCSS:)))
+        let candidates = links.compactMap { link, isVolatile in
+            URL(string: link, relativeTo: base).map { (url: $0.absoluteURL, volatile: isVolatile) }
+        }.filter { $0.url.scheme == "https" && seen.insert($0.url.absoluteString).inserted }
+        return Page(candidates: Array(candidates.prefix(5)), themeColor: (reply["themeColor"] as? String).flatMap(color(fromCSS:)))
     }
 
     /// Two links for the same thing: same host and path, ignoring a
@@ -1707,8 +1740,16 @@ enum ForkTabCardImage {
         if (r.bottom < 0 || r.top > innerHeight * 1.2) continue;
         consider(v.poster, r.width, r.height, v);
       }
+      let firstVideo = null;
+      if (/(^|\\.)youtube\\.com$/.test(location.hostname) && location.pathname !== '/watch') {
+        for (const a of document.querySelectorAll('a#thumbnail[href*="/watch?v="], a[href*="/watch?v="]:has(img)')) {
+          const r = a.getBoundingClientRect();
+          if (r.width > 100 && r.bottom > 0 && r.top < innerHeight) { firstVideo = a.href; break; }
+        }
+      }
       return {
         named: named.filter(Boolean),
+        firstVideo,
         largest: best,
         pageLink: meta('meta[property="og:url"]') || meta('link[rel="canonical"]'),
         base: document.baseURI,
@@ -1761,7 +1802,8 @@ enum ForkTabCardImage {
 
     private static func fileURL(for key: String) -> URL {
         var hash: UInt64 = 0xcbf29ce484222325
-        for byte in key.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
+        // "2:": pictures saved before feeds were kept in memory only are dropped.
+        for byte in ("2:" + key).utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
         return directory.appendingPathComponent(String(hash, radix: 16) + ".jpg")
     }
 
